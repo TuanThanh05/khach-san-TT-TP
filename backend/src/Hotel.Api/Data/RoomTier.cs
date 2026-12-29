@@ -9,5 +9,5 @@ public class RoomTier
     public required string BedType {get; set; }
     public decimal 	BasePrice {get; set; }
     public decimal WeekendPrice	{get; set; }
-    public bool IsActive {get; set; }
+    public bool IsActive {get; set; } = true;
 }

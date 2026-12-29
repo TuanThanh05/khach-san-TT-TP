@@ -4,7 +4,7 @@ namespace Hotel.Api.Controllers;
 
 [ApiController]
 [Route("api/healthy")]
-public class Healthy : ControllerBase
+public class HealthyController : ControllerBase
 {
     [HttpGet]
     public IActionResult Check() => Ok(new {status = "good"});
