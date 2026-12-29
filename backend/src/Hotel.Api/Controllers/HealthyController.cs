@@ -7,5 +7,5 @@ namespace Hotel.Api.Controllers;
 public class Healthy : ControllerBase
 {
     [HttpGet]
-    public IActionResult check() => Ok(new {status = "good"});
+    public IActionResult Check() => Ok(new {status = "good"});
 }
