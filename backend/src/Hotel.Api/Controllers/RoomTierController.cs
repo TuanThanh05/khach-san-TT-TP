@@ -12,8 +12,8 @@ public record CreateRoomTierRequest(
     [Range(1.0, 1000.0)] decimal Area,
     [Range(1,20)] int Capacity,
     [Required,StringLength(100)] string BedType,
-    [Range(1.0, 1_000_000_000_0)] decimal BasePrice,
-    [Range(1.0, 1_000_000_000_0)] decimal WeekendPrice
+    [Range(1.0, 1_000_000_000.0)] decimal BasePrice,
+    [Range(1.0, 1_000_000_000.0)] decimal WeekendPrice
 );
 
 [ApiController]

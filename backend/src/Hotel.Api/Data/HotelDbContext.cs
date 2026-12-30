@@ -1,13 +1,34 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hotel.Api.Data;
 
-public class HotelDbContext(DbContextOptions<HotelDbContext> options) : DbContext(options)
+public class HotelDbContext(DbContextOptions<HotelDbContext> options) : IdentityDbContext<AppUser, IdentityRole<long>, long>(options)
 {
     public DbSet<RoomTier> RoomTier => Set<RoomTier>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<AppUser>(b => 
+        {
+            b.Property(x => x.FullName).HasMaxLength(150);
+            b.Property(x => x.LockReason).HasMaxLength(500);
+        }
+        );
+        string[] roles = ["Customer", "Receptionist", "Housekeeper", "Manager", "Admin"];
+        modelBuilder.Entity<IdentityRole<long>>().HasData(roles.Select((name, i) => new IdentityRole<long>
+        {
+            Id = i + 1, 
+            Name = name, 
+            NormalizedName = name.ToUpperInvariant(), 
+            ConcurrencyStamp = name,
+            
+        }));
+
         modelBuilder.Entity<RoomTier>(b => 
         {
             b.Property(x => x.Name).HasMaxLength(100);
