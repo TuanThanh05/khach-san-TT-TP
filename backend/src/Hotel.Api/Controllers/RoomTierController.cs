@@ -3,6 +3,7 @@ using Hotel.Api.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MySql.Data.MySqlClient;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Hotel.Api.Controllers;
 
@@ -20,17 +21,33 @@ public record CreateRoomTierRequest(
 [Route("api/room-tiers")]
 public class RoomTiersController(HotelDbContext db) :  ControllerBase
 {
+    [AllowAnonymous]
     [HttpGet]
-    public async Task<List<RoomTier>> GetAll() =>
-        await db.RoomTier.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.BasePrice).ToListAsync();
-
-    [HttpGet("{id:long}")]
-    public async Task<ActionResult<RoomTier>> GetById(long id)
+    public async Task<IActionResult> GetAll()
     {
-        var tier = await db.RoomTier.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
-        return tier is null ? NotFound() : tier;
+        List<RoomTier> tiers = await db.RoomTier
+            .Where(x => x.IsActive)
+            .OrderBy(x => x.BasePrice)
+            .ToListAsync();
+
+        return Ok(tiers);
     }
 
+    [AllowAnonymous]
+    [HttpGet("{id}")]
+    public async Task<IActionResult> GetById(long id)
+    {
+        RoomTier? tier = await db.RoomTier.FindAsync(id);
+
+        if (tier == null)
+        {
+            return NotFound();
+        }
+
+        return Ok(tier);
+    }
+
+    [Authorize(Roles = "Manager")]
     [HttpPost]
     public async Task<ActionResult<RoomTier>> Create(CreateRoomTierRequest request)
     {

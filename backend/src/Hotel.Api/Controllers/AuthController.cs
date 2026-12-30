@@ -7,62 +7,114 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Hotel.Api.Controllers;
 
-public record RegisterRequest(
-    [Required, EmailAddress, StringLength(256)] string Email,
-    [Required, StringLength(100, MinimumLength = 8)] string Password,
-    [Required, StringLength(150)] string FullName);
+public class RegisterRequest
+{
+    [Required, EmailAddress, StringLength(256)]
+    public string Email { get; set; } = "";
 
-public record LoginRequest([Required] string Email, [Required] string Password);
+    [Required, StringLength(100, MinimumLength = 12)]
+    public string Password { get; set; } = "";
+
+    [Compare("Password")]
+    public string ConfirmPassword {get; set; } = "";
+
+    [Required, StringLength(150)]
+    public string FullName { get; set; } = "";
+}
+
+public class LoginRequest
+{
+    [Required]
+    public string Email { get; set; } = "";
+
+    [Required]
+    public string Password { get; set; } = "";
+}
 
 [ApiController]
 [Route("api/auth")]
-public class AuthController(UserManager<AppUser> users, HotelDbContext db, TokenService tokens) : ControllerBase
+public class AuthController(UserManager<AppUser> userManager, HotelDbContext db, TokenService tokenService) : ControllerBase
 {
     [AllowAnonymous]
     [HttpPost("register")]
     public async Task<IActionResult> Register(RegisterRequest request)
     {
-        var user = new AppUser { UserName = request.Email, Email = request.Email, FullName = request.FullName.Trim() };
+        AppUser user = new AppUser();
+        user.UserName = request.Email;
+        user.Email = request.Email;
+        user.FullName = request.FullName.Trim();
 
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var result = await users.CreateAsync(user, request.Password);
-        if (!result.Succeeded)
+
+        IdentityResult result = await userManager.CreateAsync(user, request.Password);
+
+        if (result.Succeeded == false)
         {
-            return result.Errors.Any(e => e.Code is "DuplicateEmail" or "DuplicateUserName")
-                ? Conflict(new { code = "EMAIL_EXISTS" })
-                : BadRequest(new { code = "INVALID_REGISTRATION", errors = result.Errors.Select(e => e.Code) });
+            List<string> errorCodes = new List<string>();
+            foreach (IdentityError error in result.Errors)
+            {
+                errorCodes.Add(error.Code);
+            }
+
+            if (errorCodes.Contains("DuplicateEmail") || errorCodes.Contains("DuplicateUserName"))
+            {
+                return Conflict(new { code = "EMAIL_EXISTS" });
+            }
+
+            return BadRequest(new { code = "INVALID_REGISTRATION", errors = errorCodes });
         }
-        await users.AddToRoleAsync(user, "Customer"); 
+
+        await userManager.AddToRoleAsync(user, "Customer");
+
         await transaction.CommitAsync();
 
-        return StatusCode(StatusCodes.Status201Created);
+        return StatusCode(201);
     }
 
     [AllowAnonymous]
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginRequest request)
     {
-        var failed = Unauthorized(new { code = "INVALID_CREDENTIALS" });
-
-        var user = await users.FindByEmailAsync(request.Email);
-        if (user is null || await users.IsLockedOutAsync(user)) return failed;
-
-        if (!await users.CheckPasswordAsync(user, request.Password))
+        AppUser? user = await userManager.FindByEmailAsync(request.Email);
+        if (user == null)
         {
-            await users.AccessFailedAsync(user); 
-            return failed;
+            return Unauthorized(new { code = "INVALID_CREDENTIALS" });
         }
 
-        await users.ResetAccessFailedCountAsync(user);
-        return Ok(new { accessToken = tokens.Create(user, await users.GetRolesAsync(user)) });
+        bool isLocked = await userManager.IsLockedOutAsync(user);
+        if (isLocked)
+        {
+            return Unauthorized(new { code = "INVALID_CREDENTIALS" });
+        }
+
+        bool isPasswordCorrect = await userManager.CheckPasswordAsync(user, request.Password);
+        if (isPasswordCorrect == false)
+        {
+            await userManager.AccessFailedAsync(user);
+            return Unauthorized(new { code = "INVALID_CREDENTIALS" });
+        }
+
+        await userManager.ResetAccessFailedCountAsync(user);
+
+        IList<string> roles = await userManager.GetRolesAsync(user);
+        string token = tokenService.Create(user, roles);
+
+        return Ok(new { accessToken = token });
     }
 
     [HttpGet("me")]
-    public IActionResult Me() => Ok(new
+    public IActionResult Me()
     {
-        id = User.FindFirst("sub")?.Value,
-        email = User.FindFirst("email")?.Value,
-        fullName = User.FindFirst("name")?.Value,
-        roles = User.FindAll("role").Select(c => c.Value),
-    });
+        string? id = User.FindFirst("sub")?.Value;
+        string? email = User.FindFirst("email")?.Value;
+        string? fullName = User.FindFirst("name")?.Value;
+
+        List<string> roles = new List<string>();
+        foreach (var claim in User.FindAll("role"))
+        {
+            roles.Add(claim.Value);
+        }
+
+        return Ok(new { id, email, fullName, roles });
+    }
 }
