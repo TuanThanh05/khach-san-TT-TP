@@ -15,6 +15,22 @@ public class RegisterRequest
     [Required, EmailAddress, StringLength(256)]
     public string Email { get; set; } = "";
 }
+public class CompleteRegistrationRequest
+{
+    [Required]
+    public string UserId {get; set;} = "";
+    [Required]
+    public string Token {get; set;} = "";
+    [Required, RegularExpression("^[a-zA-Z0-9_]{4,30}$")]
+    public string Username {get; set; } = "";
+    [Required, StringLength(150)]
+    public string FullName {get; set; } = "";
+
+    [Required, StringLength(100, MinimumLength = 12)]
+    public string Password {get; set; } = "";
+    [Required, Compare("Password")] 
+    public string ConfirmPassword {get; set;} = "";
+}
 
 public class LoginRequest
 {
@@ -57,6 +73,42 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         }
         return Ok(new { code = "EMAIL_SENT" });
     }
+
+    [AllowAnonymous]
+    [HttpPost("complete-registration")]
+    public class Task<IActionResult> CompleteRegistration(CompleteRegistrationRequest request)
+    {
+        AppUser? user = await userManager.FindByIdAsync(request.UserId);
+
+        if (user == null || user.EmailConfirmed)
+        {
+            return BadRequest(new {code = "INVALID_LINK"});
+        }
+
+        await using var tracsantion = await db.Database.BeginTransactionAsync();
+
+        IdentityResult result = await userManager.ConfirmEmailAsync(user, request.Token);
+
+        if (result.Succeeded == false)
+        {
+            return Conflict(new {code = "USER_NAME_EXIXST"});
+        }
+
+        await hashPassword = userManager.AddPasswordAsync(request.UserId, HashCode(request.Password));
+
+        if (hashPassword == null)
+        {
+            return BadRequest(new{code = "PASSWORD_CONFLICT_HASH"});
+        }
+
+        await userManager.AddToRoleAsync(user, "Customer");
+
+        await tracsantion.CommitAsync();
+
+        return StatusCode(201);
+
+    }
+
 
     [AllowAnonymous]
     [HttpPost("login")]
