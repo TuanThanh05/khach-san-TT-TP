@@ -36,7 +36,7 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         AppUser? user = await userManager.FindByEmailAsync(request.Email);
         if (user != null && user.EmailConfirmed)
         {
-            return Conflict("Tai khoan da ton tai");
+            await emailService.SendAsync(request.Email, "Thông báo", "<p>Bạn đã có tài khoản, chỉ cần đăng nhập</p>");
         }
         else
         {
@@ -55,6 +55,7 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
 
             await SendConfirmationEmail(user);
         }
+        return Ok(new { code = "EMAIL_SENT" });
     }
 
     [AllowAnonymous]
@@ -114,11 +115,11 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         return errorCodes;
     }
 
-    private async Task SenConfirmationEmail(AppUser user)
+    private async Task SendConfirmationEmail(AppUser user)
     {
         string token = await userManager.GenerateEmailConfirmationTokenAsync(user);
-        string link = config["FrontendURL"] + "/complete-registration#userId" + user.Id + "&token=" + Uri.EscapeDataString(token);
-        string safeLink = WebUtility.HtmlDecode(link);
+        string link = config["FrontendURL"] + "/complete-registration#userId=" + user.Id + "&token=" + Uri.EscapeDataString(token);
+        string safeLink = WebUtility.HtmlEncode(link);
 
         string html = $"""
             <p>Bấm vào link dưới đây để đặt tên đăng nhập và mật khẩu:</p>
@@ -126,7 +127,7 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
             <p>Link có hạn 1 giờ và chỉ dùng được một lần.</p>
         """;
         string titleRegistration = "Hoàn tất đăng ký";
-        await emailService.SendAsync(user.Email, titleRegistration, html);
+        await emailService.SendAsync(user.Email!, titleRegistration, html);
 
     }
 }
