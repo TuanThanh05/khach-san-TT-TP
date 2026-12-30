@@ -8,7 +8,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Google.Apis.Auth;
-using MySqlX.XDevAPI.Common;
 
 namespace Hotel.Api.Controllers;
 
@@ -229,7 +228,7 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         return errorCodes;
     }
 
-    private async Task<AppUser> LinkGoogleAccount(GoogleJsonWebSignature.Payload payload)
+    private async Task<AppUser?> LinkGoogleAccount(GoogleJsonWebSignature.Payload payload)
     {
         await using var tracsantion = await db.Database.BeginTransactionAsync();
         AppUser? user = await userManager.FindByEmailAsync(payload.Email);
@@ -257,7 +256,7 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
             user.EmailConfirmed = true;
             user.FullName = payload.Name ?? "";
 
-            result = await userManager.CreateAsync(user);
+            result = await userManager.UpdateAsync(user);
 
             if (result.Succeeded == false)
             {
