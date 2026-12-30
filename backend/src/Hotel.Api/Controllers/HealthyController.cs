@@ -6,6 +6,7 @@ namespace Hotel.Api.Controllers;
 [Route("api/healthy")]
 public class HealthyController : ControllerBase
 {
+    [AllowAnonymous]
     [HttpGet]
     public IActionResult Check() => Ok(new {status = "good"});
 }
