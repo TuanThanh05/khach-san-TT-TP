@@ -61,9 +61,4 @@ if (app.Environment.IsDevelopment())
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
-app.MapGet("/api/test-email", async (EmailService emailService) =>
-{
-    await emailService.SendAsync("ThanhTuan231005@gmail.com", "Thu gui mail", "<h1>Xin chào</h1>");
-    return "Da gui";
-}).AllowAnonymous();
 app.Run();
