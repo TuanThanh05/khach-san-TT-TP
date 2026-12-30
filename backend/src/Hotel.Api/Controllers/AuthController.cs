@@ -7,6 +7,7 @@ using Hotel.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Google.Apis.Auth;
 
 namespace Hotel.Api.Controllers;
 
@@ -30,6 +31,12 @@ public class CompleteRegistrationRequest
     public string Password {get; set; } = "";
     [Required, Compare("Password")] 
     public string ConfirmPassword {get; set;} = "";
+}
+
+public class GoogleLoginRequest
+{
+    [Required]
+    public string Credential {get; set;} = "";
 }
 
 public class LoginRequest
@@ -147,6 +154,31 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
 
         return Ok(new { accessToken = token });
     }
+    
+    [AllowAnonymous]
+    [HttpPost("goole")]
+    public async Task<IActionResult> GoogleLogin(GoogleLoginRequest request)
+    {
+        GoogleJsonWebSignature.Payload payload;
+        try
+        {
+            var settings = new GoogleJsonWebSignature.ValidationSettings();
+            settings.Audience = new List<string> { config["Google:ClientId"]!};
+            payload = await GoogleJsonWebSignature.ValidateAsync(request.Credential, settings);
+        }
+        catch (InvalidJwtException)
+        {
+            return Unauthorized(new {code = "INVALID_GOOGLE_TOKEN"});
+        }
+
+        if (payload.EmailVerified == false)
+        {
+            return Unauthorized(new {code = "INVALID_GOOGLE_TOKEN"});
+        }
+        return Ok(new {email = payload.Email, name = payload.Name});
+
+    }
+
 
     [HttpGet("me")]
     public IActionResult Me()
