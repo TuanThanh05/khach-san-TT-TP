@@ -9,9 +9,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Google.Apis.Auth;
 using Microsoft.AspNetCore.RateLimiting;
-using Google.Protobuf.WellKnownTypes;
-using Microsoft.Extensions.Options;
 namespace Hotel.Api.Controllers;
+
 
 public class RegisterRequest
 {
@@ -153,7 +152,7 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
             await userManager.AccessFailedAsync(user);
             return Unauthorized(new { code = "INVALID_CREDENTIALS" });
         }
-
+        await userManager.ResetAccessFailedCountAsync(user);
         return await CreateLoginResult(user, Guid.NewGuid().ToString());
     }
     
@@ -201,6 +200,44 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         return await CreateLoginResult(user, Guid.NewGuid().ToString());
     }
 
+    [AllowAnonymous]
+    [HttpPost("refresh")]
+    public async Task<IActionResult> Refresh()
+    {
+        string? refreshToken = Request.Cookies["refreshToken"];
+        if (refreshToken == null)
+        {
+            return Unauthorized(new {code = "NOT_LOGGED_IN"});
+        }
+
+        RefreshToken? oldToken = await sessionService.UseAsync(refreshToken);
+        if (oldToken == null)
+        {
+            return Unauthorized(new {code = "NOT_LOGGED_IN"});
+        }
+
+        AppUser? user = await userManager.FindByIdAsync(oldToken.UserId.ToString());
+        if (user == null || user.LockReason != null)
+        {
+            return Unauthorized(new {code = "NOT_LOGGED_IN"});
+        }
+        return await CreateLoginResult(user, oldToken.SessionId);
+    }
+
+    [AllowAnonymous]
+    [HttpPost("logout")]
+    public async Task<IActionResult> Logout()
+    {
+        string? token = Request.Cookies["refreshToken"];
+        if (token != null)
+        {
+            await sessionService.LogoutAsync(token);
+        }
+        CookieOptions options = new CookieOptions();
+        options.Path = "/api/auth";
+        Response.Cookies.Delete("refreshToken", options);
+        return NoContent();
+    }
 
     [HttpGet("me")]
     public IActionResult Me()

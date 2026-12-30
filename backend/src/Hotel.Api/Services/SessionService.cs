@@ -2,6 +2,8 @@ using System.Security.Cryptography;
 using System.Security.Policy;
 using System.Text;
 using Hotel.Api.Data;
+using Microsoft.EntityFrameworkCore;
+using Mysqlx.Resultset;
 
 namespace Hotel.Api.Services;
 
@@ -29,6 +31,52 @@ public class SessionService(HotelDbContext db)
     {
         byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(token));
         return Convert.ToHexString(hash);
+    }
+
+    public async Task<RefreshToken?> UseAsync(string token)
+    {
+        string hash = Hash(token);
+        RefreshToken? row = await db.RefreshToken.FirstOrDefaultAsync(x => x.TokenHash == hash);
+        if (row == null || row.ExpireAt < DateTime.UtcNow)
+        {
+            return null;
+        }
+        if (row.RevokeAt != null)
+        {
+            if (row.RevokeAt < DateTime.UtcNow.AddSeconds(-10))
+            {
+                await RevokeSessionAsync(row.SessionId);
+            }
+            return null;
+        }
+
+        int changed = await db.RefreshToken.Where(x => x.Id == row.Id && x.RevokeAt == null).ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokeAt, DateTime.UtcNow));
+
+        if (changed == 0)
+        {
+            return null;
+        }
+        return row;
+    }
+
+    public async Task RevokeSessionAsync(string sessionId)
+    {
+        List<RefreshToken> rows = await db.RefreshToken.Where(x => x.SessionId == sessionId && x.RevokeAt == null).ToListAsync();
+        foreach (RefreshToken row in rows)
+        {
+            row.RevokeAt = DateTime.UtcNow;
+        }
+
+        await db.SaveChangesAsync();
+    }
+    public async Task LogoutAsync(string token)
+    {   
+        string tokenHash = Hash(token);
+        RefreshToken? row = await db.RefreshToken.FirstOrDefaultAsync(x => x.TokenHash == tokenHash);
+        if (row != null)
+        {
+            await RevokeSessionAsync(row.SessionId);
+        }
     }
 
 }
