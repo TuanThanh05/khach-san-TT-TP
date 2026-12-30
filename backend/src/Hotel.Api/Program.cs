@@ -28,7 +28,11 @@ builder.Services.AddIdentityCore<AppUser>(o =>
         o.Stores.MaxLengthForKeys = 128;
     })
     .AddRoles<IdentityRole<long>>()
-    .AddEntityFrameworkStores<HotelDbContext>();
+    .AddEntityFrameworkStores<HotelDbContext>()
+    .AddDefaultTokenProviders();
+
+builder.Services.Configure<DataProtectionTokenProviderOptions>(o =>
+    o.TokenLifespan = TimeSpan.FromHours(1));
 
 var jwtKey = config["Jwt:Key"] ?? throw new InvalidOperationException("Undefined Jwt:Key");
 builder.Services.AddSingleton<TokenService>();
