@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Hotel.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
@@ -31,6 +32,7 @@ builder.Services.AddIdentityCore<AppUser>(o =>
 
 var jwtKey = config["Jwt:Key"] ?? throw new InvalidOperationException("Undefined Jwt:Key");
 builder.Services.AddSingleton<TokenService>();
+builder.Services.AddSingleton<EmailService>();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
     o.MapInboundClaims = false;
@@ -59,4 +61,9 @@ if (app.Environment.IsDevelopment())
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapGet("/api/test-email", async (EmailService emailService) =>
+{
+    await emailService.SendAsync("ThanhTuan231005@gmail.com", "Thu gui mail", "<h1>Xin chào</h1>");
+    return "Da gui";
+}).AllowAnonymous();
 app.Run();
