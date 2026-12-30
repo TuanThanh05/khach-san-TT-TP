@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Google.Apis.Auth;
-
+using Microsoft.AspNetCore.RateLimiting;
 namespace Hotel.Api.Controllers;
 
 public class RegisterRequest
@@ -42,7 +42,7 @@ public class GoogleLoginRequest
 public class LoginRequest
 {
     [Required]
-    public string Email { get; set; } = "";
+    public string Account { get; set; } = "";
 
     [Required]
     public string Password { get; set; } = "";
@@ -52,6 +52,7 @@ public class LoginRequest
 [Route("api/auth")]
 public class AuthController(UserManager<AppUser> userManager, HotelDbContext db, TokenService tokenService, EmailService emailService, IConfiguration config) : ControllerBase
 {
+    [EnableRateLimiting("email")]
     [AllowAnonymous]
     [HttpPost("register")]
     public async Task<IActionResult> Register(RegisterRequest request)
@@ -123,15 +124,19 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
 
     }
 
-
+    [EnableRateLimiting("login")]
     [AllowAnonymous]
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginRequest request)
     {
-        AppUser? user = await userManager.FindByEmailAsync(request.Email);
+        AppUser? user = await userManager.FindByEmailAsync(request.Account);
         if (user == null)
         {
-            return Unauthorized(new { code = "INVALID_CREDENTIALS" });
+            user = await userManager.FindByEmailAsync(request.Account);
+            if (user == null)
+            {
+                return Unauthorized(new { code = "INVALID_CREDENTIALS" });
+            }
         }
 
         bool isLocked = await userManager.IsLockedOutAsync(user);
@@ -155,6 +160,7 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         return Ok(new { accessToken = token });
     }
     
+    [EnableRateLimiting("login")]
     [AllowAnonymous]
     [HttpPost("google")]
     public async Task<IActionResult> GoogleLogin(GoogleLoginRequest request)
