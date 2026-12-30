@@ -76,7 +76,7 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
 
     [AllowAnonymous]
     [HttpPost("complete-registration")]
-    public class Task<IActionResult> CompleteRegistration(CompleteRegistrationRequest request)
+    public async Task<IActionResult> CompleteRegistration(CompleteRegistrationRequest request)
     {
         AppUser? user = await userManager.FindByIdAsync(request.UserId);
 
@@ -91,14 +91,21 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
 
         if (result.Succeeded == false)
         {
-            return Conflict(new {code = "USER_NAME_EXIXST"});
+            return Conflict(new {code = "INVALID_LINK"});
         }
 
-        await hashPassword = userManager.AddPasswordAsync(request.UserId, HashCode(request.Password));
-
-        if (hashPassword == null)
+        user.FullName = request.FullName.Trim();
+        result = await userManager.SetUserNameAsync(user, request.Username);
+        if (result.Succeeded == false)
         {
-            return BadRequest(new{code = "PASSWORD_CONFLICT_HASH"});
+            return Conflict(new { code = "USER_NAME_EXISTS" });
+        }
+
+        result = await userManager.AddPasswordAsync(user, request.Password) ;
+
+        if (result.Succeeded == false)
+        {
+            return BadRequest(new{code = "INVALID_PASSWORD", errors = GetErrorCodes(result) });
         }
 
         await userManager.AddToRoleAsync(user, "Customer");
