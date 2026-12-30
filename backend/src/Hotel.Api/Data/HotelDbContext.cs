@@ -1,3 +1,4 @@
+using System.Xml;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -7,7 +8,7 @@ namespace Hotel.Api.Data;
 public class HotelDbContext(DbContextOptions<HotelDbContext> options) : IdentityDbContext<AppUser, IdentityRole<long>, long>(options)
 {
     public DbSet<RoomTier> RoomTier => Set<RoomTier>();
-
+    public DbSet<RefreshToken> RefreshToken => Set<RefreshToken>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
 
@@ -37,6 +38,15 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
             b.Property(x => x.Area).HasPrecision(6, 1);
             b.Property(x => x.BasePrice).HasPrecision(18, 0);
             b.Property(x => x.WeekendPrice).HasPrecision(18, 0);
+        }
+        );
+
+        modelBuilder.Entity<RefreshToken>(b =>
+        {
+            b.Property(x => x.SessionId).HasMaxLength(36);
+            b.Property(x => x.TokenHash).HasMaxLength(64);
+            b.HasIndex(x => x.TokenHash).IsUnique();
+            b.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId);
         }
         );
 

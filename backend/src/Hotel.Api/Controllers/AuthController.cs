@@ -9,6 +9,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Google.Apis.Auth;
 using Microsoft.AspNetCore.RateLimiting;
+using Google.Protobuf.WellKnownTypes;
+using Microsoft.Extensions.Options;
 namespace Hotel.Api.Controllers;
 
 public class RegisterRequest
@@ -50,7 +52,7 @@ public class LoginRequest
 
 [ApiController]
 [Route("api/auth")]
-public class AuthController(UserManager<AppUser> userManager, HotelDbContext db, TokenService tokenService, EmailService emailService, IConfiguration config) : ControllerBase
+public class AuthController(UserManager<AppUser> userManager, HotelDbContext db, TokenService tokenService, EmailService emailService, IConfiguration config, SessionService sessionService) : ControllerBase
 {
     [EnableRateLimiting("email")]
     [AllowAnonymous]
@@ -129,7 +131,7 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginRequest request)
     {
-        AppUser? user = await userManager.FindByEmailAsync(request.Account);
+        AppUser? user = await userManager.FindByNameAsync(request.Account);
         if (user == null)
         {
             user = await userManager.FindByEmailAsync(request.Account);
@@ -152,12 +154,7 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
             return Unauthorized(new { code = "INVALID_CREDENTIALS" });
         }
 
-        await userManager.ResetAccessFailedCountAsync(user);
-
-        IList<string> roles = await userManager.GetRolesAsync(user);
-        string token = tokenService.Create(user, roles);
-
-        return Ok(new { accessToken = token });
+        return await CreateLoginResult(user, Guid.NewGuid().ToString());
     }
     
     [EnableRateLimiting("login")]
@@ -201,10 +198,7 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
             return Unauthorized(new { code = "INVALID_CREDENTIALS" });
         }
 
-        await userManager.ResetAccessFailedCountAsync(user);
-        IList<string> roles = await userManager.GetRolesAsync(user);
-        string token = tokenService.Create(user, roles);
-        return Ok(new {accessToken = token});
+        return await CreateLoginResult(user, Guid.NewGuid().ToString());
     }
 
 
@@ -297,4 +291,21 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         await emailService.SendAsync(user.Email!, titleRegistration, html);
 
     }
+
+    private async Task<IActionResult> CreateLoginResult(AppUser user, string sessionId)
+    {
+        string refreshToken = await sessionService.CreateAsync(user.Id, sessionId);
+        CookieOptions options = new CookieOptions();
+        options.HttpOnly = true;
+        options.Secure = true;
+        options.SameSite = SameSiteMode.Strict;
+        options.Path = "/api/auth";
+        options.Expires = DateTimeOffset.UtcNow.AddDays(7);
+        Response.Cookies.Append("refreshToken", refreshToken, options);
+
+        IList<string> roles = await userManager.GetRolesAsync(user);
+        string accessToken = tokenService.Create(user, roles);
+        return Ok(new {accessToken});
+    }
+
 }

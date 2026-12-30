@@ -39,6 +39,7 @@ builder.Services.Configure<DataProtectionTokenProviderOptions>(o =>
 var jwtKey = config["Jwt:Key"] ?? throw new InvalidOperationException("Undefined Jwt:Key");
 builder.Services.AddSingleton<TokenService>();
 builder.Services.AddSingleton<EmailService>();
+builder.Services.AddScoped<SessionService>();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
     o.MapInboundClaims = false;
