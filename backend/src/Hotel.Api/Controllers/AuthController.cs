@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Google.Apis.Auth;
+using MySqlX.XDevAPI.Common;
 
 namespace Hotel.Api.Controllers;
 
@@ -156,7 +157,7 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
     }
     
     [AllowAnonymous]
-    [HttpPost("goole")]
+    [HttpPost("google")]
     public async Task<IActionResult> GoogleLogin(GoogleLoginRequest request)
     {
         GoogleJsonWebSignature.Payload payload;
@@ -175,8 +176,30 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         {
             return Unauthorized(new {code = "INVALID_GOOGLE_TOKEN"});
         }
-        return Ok(new {email = payload.Email, name = payload.Name});
+        
+        AppUser? user = await userManager.FindByLoginAsync("Google", payload.Subject);
+        
+        if (user == null)
+        {
+            
+            user = await LinkGoogleAccount(payload); 
+        }
 
+        if (user == null)
+        {
+            return BadRequest(new {code = "GOOGLE_LOGIN_FAILED"});
+        }
+
+        bool isLocked = await userManager.IsLockedOutAsync(user);
+        if (isLocked)
+        {
+            return Unauthorized(new { code = "INVALID_CREDENTIALS" });
+        }
+
+        await userManager.ResetAccessFailedCountAsync(user);
+        IList<string> roles = await userManager.GetRolesAsync(user);
+        string token = tokenService.Create(user, roles);
+        return Ok(new {accessToken = token});
     }
 
 
@@ -204,6 +227,54 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
             errorCodes.Add(error.Code);
         }
         return errorCodes;
+    }
+
+    private async Task<AppUser> LinkGoogleAccount(GoogleJsonWebSignature.Payload payload)
+    {
+        await using var tracsantion = await db.Database.BeginTransactionAsync();
+        AppUser? user = await userManager.FindByEmailAsync(payload.Email);
+        IdentityResult result;
+        
+        if (user == null)
+        {
+            user = new AppUser();
+            user.UserName = payload.Email;
+            user.Email = payload.Email;
+            user.EmailConfirmed = true;
+            user.FullName = payload.Name ?? "";
+            result = await userManager.CreateAsync(user);
+
+            if (result.Succeeded == false)
+            {
+                return null;
+            }
+
+            await userManager.AddToRoleAsync(user, "Customer");
+        }
+
+        else if (user.EmailConfirmed == false)
+        {
+            user.EmailConfirmed = true;
+            user.FullName = payload.Name ?? "";
+
+            result = await userManager.CreateAsync(user);
+
+            if (result.Succeeded == false)
+            {
+                return null;
+            }
+
+            await userManager.AddToRoleAsync(user, "Customer");
+        }
+
+        result = await userManager.AddLoginAsync(user, new UserLoginInfo("Google", payload.Subject, "Google"));
+
+        if (result.Succeeded == false)
+        {
+            return null;
+        }
+        await tracsantion.CommitAsync();
+        return user;
     }
 
     private async Task SendConfirmationEmail(AppUser user)
