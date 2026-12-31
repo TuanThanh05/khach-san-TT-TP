@@ -10,6 +10,7 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
     public DbSet<RoomTier> RoomTier => Set<RoomTier>();
     public DbSet<RefreshToken> RefreshToken => Set<RefreshToken>();
     public DbSet<Setting> Setting => Set<Setting>();
+    public DbSet<AuditLog> AuditLog => Set<AuditLog>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
 
@@ -75,6 +76,23 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
                 EmailSenderName = "Khách sạn TT TP",
                 CheckoutReminderHours = 2
             });
+        });
+        modelBuilder.Entity<AuditLog>(b =>
+        {
+            b.Property(x => x.UserName).HasMaxLength(256);
+            b.Property(x => x.UserEmail).HasMaxLength(256);
+            b.Property(x => x.Role).HasMaxLength(50);
+            b.Property(x => x.Category).HasMaxLength(20);
+            b.Property(x => x.Action).HasMaxLength(100);
+            b.Property(x => x.Result).HasMaxLength(20);
+            b.Property(x => x.EntityName).HasMaxLength(50);
+            b.Property(x => x.EntityId).HasMaxLength(50);
+            b.Property(x => x.Reason).HasMaxLength(500);
+            b.Property(x => x.IpAddress).HasMaxLength(45);
+            b.Property(x => x.UserAgent).HasMaxLength(300);
+            b.Property(x => x.RequestId).HasMaxLength(64);
+            b.HasIndex(x => new { x.IsBusiness, x.CreatedAt });
+            b.HasIndex(x => x.UserId);
         });
 
     }

@@ -84,7 +84,7 @@ public class ConfirmPasswordRequest
 
 [ApiController]
 [Route("api/auth")]
-public class AuthController(UserManager<AppUser> userManager, HotelDbContext db, TokenService tokenService, EmailService emailService, IConfiguration config, SessionService sessionService, AccountEmailService accountEmailService) : ControllerBase
+public class AuthController(UserManager<AppUser> userManager, HotelDbContext db, TokenService tokenService, EmailService emailService, IConfiguration config, SessionService sessionService, AccountEmailService accountEmailService, AuditService auditService) : ControllerBase
 {
     [EnableRateLimiting("email")]
     [AllowAnonymous]
@@ -173,6 +173,7 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
             user = await userManager.FindByEmailAsync(request.Account);
             if (user == null)
             {
+                await LogSecurity(null, "Login", "Failed");
                 return Unauthorized(new { code = "INVALID_CREDENTIALS" });
             }
         }
@@ -180,6 +181,7 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         bool isLocked = await userManager.IsLockedOutAsync(user);
         if (isLocked)
         {
+            await LogSecurity(user, "Login", "Failed");
             return Unauthorized(new { code = "INVALID_CREDENTIALS" });
         }
 
@@ -187,15 +189,18 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         if (isPasswordCorrect == false)
         {
             await userManager.AccessFailedAsync(user);
+            await LogSecurity(user, "Login", "Failed");
             return Unauthorized(new { code = "INVALID_CREDENTIALS" });
         }
         await userManager.ResetAccessFailedCountAsync(user);
 
         if (user.LockReason != null)
         {
+            await LogSecurity(user, "Login", "Failed");
             return Unauthorized(new { code = "ACCOUNT_LOCKED" });
         }
 
+        await LogSecurity(user, "Login", "Succeeded");
         return await CreateLoginResult(user, Guid.NewGuid().ToString());
     }
 
@@ -236,9 +241,11 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
 
         if (user.LockReason != null)
         {
+            await LogSecurity(user, "GoogleLogin", "Failed");
             return Unauthorized(new { code = "ACCOUNT_LOCKED" });
         }
 
+        await LogSecurity(user, "GoogleLogin", "Succeeded");
         return await CreateLoginResult(user, Guid.NewGuid().ToString());
     }
 
@@ -273,7 +280,12 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         string? token = Request.Cookies["refreshToken"];
         if (token != null)
         {
-            await sessionService.LogoutAsync(token);
+            long? userId = await sessionService.LogoutAsync(token);
+            if (userId != null)
+            {
+                AppUser? user = await userManager.FindByIdAsync(userId.Value.ToString());
+                await LogSecurity(user, "Logout", "Succeeded");
+            }
         }
         CookieOptions options = new CookieOptions();
         options.Path = "/api/auth";
@@ -372,6 +384,7 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         }
 
         await sessionService.RevokeAllAsync(user.Id);
+        await LogSecurity(user, "ResetPassword", "Succeeded");
         await emailService.SendAsync(user.Email!, "Mật khẩu đã được đổi", "<p>Mật khẩu của bạn vừa được đổi. Nếu không phải bạn, hãy đặt lại mật khẩu ngay.</p>");
         return NoContent();
     }
@@ -390,10 +403,12 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         IdentityResult result = await userManager.ChangePasswordAsync(user, request.CurrentPassword, request.Password);
         if (result.Succeeded == false)
         {
+            await LogSecurity(user, "ChangePassword", "Failed");
             return BadRequest(new { code = "CHANGE_PASSWORD_FAILED", errors = GetErrorCodes(result) });
         }
 
         await sessionService.RevokeAllAsync(user.Id);
+        await LogSecurity(user, "ChangePassword", "Succeeded");
         return await CreateLoginResult(user, Guid.NewGuid().ToString());
     }
 
@@ -417,9 +432,11 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         if (isPasswordCorrect == false)
         {
             await userManager.AccessFailedAsync(user);
+            await LogSecurity(user, "ConfirmPassword", "Failed");
             return BadRequest(new { code = "WRONG_PASSWORD" });
         }
         await userManager.ResetAccessFailedCountAsync(user);
+        await LogSecurity(user, "ConfirmPassword", "Succeeded");
 
         IList<string> roles = await userManager.GetRolesAsync(user);
         string confirmedToken = tokenService.CreateConfirmed(user, roles);
@@ -520,4 +537,22 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         return Ok(new {accessToken});
     }
 
+    private async Task LogSecurity(AppUser? user, string action, string result)
+    {
+        AuditLog log = new AuditLog();
+        log.Category = "Security";
+        log.Action = action;
+        log.Result = result;
+
+        if (user != null)
+        {
+            IList<string> roles = await userManager.GetRolesAsync(user);
+            log.UserId = user.Id;
+            log.UserName = user.FullName;
+            log.UserEmail = user.Email;
+            log.Role = roles.FirstOrDefault();
+        }
+
+        await auditService.LogAsync(log);
+    }
 }

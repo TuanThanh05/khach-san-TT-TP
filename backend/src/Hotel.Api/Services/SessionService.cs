@@ -18,7 +18,7 @@ public class SessionService(HotelDbContext db)
         row.TokenHash = Hash(token);
         row.CreateAT = DateTime.UtcNow;
         row.ExpireAt = DateTime.UtcNow.AddDays(7);
-        
+
         db.RefreshToken.Add(row);
         await db.SaveChangesAsync();
 
@@ -79,14 +79,17 @@ public class SessionService(HotelDbContext db)
 
     }
 
-    public async Task LogoutAsync(string token)
-    {   
+    public async Task<long?> LogoutAsync(string token)
+    {
         string tokenHash = Hash(token);
         RefreshToken? row = await db.RefreshToken.FirstOrDefaultAsync(x => x.TokenHash == tokenHash);
-        if (row != null)
+        if (row == null)
         {
-            await RevokeSessionAsync(row.SessionId);
+            return null;
         }
+
+        await RevokeSessionAsync(row.SessionId);
+        return row.UserId;
     }
 
 }

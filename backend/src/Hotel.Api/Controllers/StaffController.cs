@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Net.Mail;
+using System.Text.Json;
 using Hotel.Api.Data;
 using Hotel.Api.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -47,7 +48,8 @@ public class StaffController(
     HotelDbContext db,
     SessionService sessionService,
     AccountEmailService accountEmailService,
-    AccountRuleService accountRuleService) : ControllerBase
+    AccountRuleService accountRuleService,
+    AuditService auditService) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetAll()
@@ -106,6 +108,14 @@ public class StaffController(
         }
 
         await userManager.AddToRoleAsync(user, request.Role);
+        await auditService.LogAsync(new AuditLog
+        {
+            Category = "Security",
+            Action = "CreateStaff",
+            EntityName = "AppUser",
+            EntityId = user.Id.ToString(),
+            NewValues = JsonSerializer.Serialize(new { user.Email, user.FullName, request.Role })
+        });
         await transaction.CommitAsync();
 
         bool emailSent = true;
@@ -159,6 +169,15 @@ public class StaffController(
         await userManager.AddToRoleAsync(user, request.Role);
         await userManager.UpdateSecurityStampAsync(user);
         await sessionService.RevokeAllAsync(user.Id);
+        await auditService.LogAsync(new AuditLog
+        {
+            Category = "Security",
+            Action = "ChangeRole",
+            EntityName = "AppUser",
+            EntityId = user.Id.ToString(),
+            OldValues = JsonSerializer.Serialize(new { user.Email, Role = oldRole }),
+            NewValues = JsonSerializer.Serialize(new { user.Email, request.Role })
+        });
         await transaction.CommitAsync();
 
         return NoContent();

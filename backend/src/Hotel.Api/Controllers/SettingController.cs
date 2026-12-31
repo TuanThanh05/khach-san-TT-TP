@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
 using Hotel.Api.Data;
 using Hotel.Api.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -54,7 +55,7 @@ public class UpdateSettingRequest
 [ApiController]
 [Route("api/settings")]
 [Authorize(Roles = "Admin")]
-public class SettingController(HotelDbContext db, SettingService settingService, IConfiguration config) : ControllerBase
+public class SettingController(HotelDbContext db, SettingService settingService, AuditService auditService, IConfiguration config) : ControllerBase
 {
     [AllowAnonymous]
     [HttpGet("public")]
@@ -87,6 +88,7 @@ public class SettingController(HotelDbContext db, SettingService settingService,
     public async Task<IActionResult> Update(UpdateSettingRequest request)
     {
         Setting setting = await settingService.GetAsync();
+        string oldValues = JsonSerializer.Serialize(setting);
 
         setting.HotelName = request.HotelName.Trim();
         setting.Address = request.Address?.Trim();
@@ -103,7 +105,19 @@ public class SettingController(HotelDbContext db, SettingService settingService,
         setting.EmailSenderName = request.EmailSenderName.Trim();
         setting.CheckoutReminderHours = request.CheckoutReminderHours;
 
+        await using var transaction = await db.Database.BeginTransactionAsync();
         await db.SaveChangesAsync();
+        await auditService.LogAsync(new AuditLog
+        {
+            Category = "Setting",
+            Action = "UpdateSetting",
+            EntityName = "Setting",
+            EntityId = "1",
+            OldValues = oldValues,
+            NewValues = JsonSerializer.Serialize(setting)
+        });
+        await transaction.CommitAsync();
+
         return Ok(setting);
     }
 }

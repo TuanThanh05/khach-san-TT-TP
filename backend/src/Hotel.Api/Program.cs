@@ -44,6 +44,8 @@ builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<AccountEmailService>();
 builder.Services.AddScoped<AdminSeeder>();
 builder.Services.AddScoped<AccountRuleService>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<AuditService>();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
     o.MapInboundClaims = false;
@@ -60,8 +62,19 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
             {
                 context.Fail("Session ended");
             }
-        }
-    };
+        },
+        OnForbidden = async context =>
+            {
+                AuditService auditService = context.HttpContext.RequestServices.GetRequiredService<AuditService>();
+                await auditService.LogAsync(new AuditLog
+                {
+                    Category = "Security",
+                    Action = "AccessDenied",
+                    Result = "Blocked",
+                    Reason = context.HttpContext.Request.Method + " " + context.HttpContext.Request.Path
+                });
+            }
+        };
     o.TokenValidationParameters = new TokenValidationParameters
     {
         ValidIssuer = config["Jwt:Issuer"],

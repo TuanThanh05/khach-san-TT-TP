@@ -1,9 +1,11 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
 using Hotel.Api.Data;
 using Hotel.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hotel.Api.Controllers;
 
@@ -20,7 +22,8 @@ public class AccountController(
     UserManager<AppUser> userManager,
     HotelDbContext db,
     SessionService sessionService,
-    AccountRuleService accountRuleService) : ControllerBase
+    AccountRuleService accountRuleService,
+    AuditService auditService) : ControllerBase
 {
     [HttpGet("customer")]
     public async Task<IActionResult> FindCustomer([Required, EmailAddress] string email)
@@ -67,6 +70,15 @@ public class AccountController(
         user.LockReason = request.Reason.Trim();
         await userManager.UpdateSecurityStampAsync(user);
         await sessionService.RevokeAllAsync(user.Id);
+        await auditService.LogAsync(new AuditLog
+        {
+            Category = "Security",
+            Action = "LockAccount",
+            EntityName = "AppUser",
+            EntityId = user.Id.ToString(),
+            Reason = user.LockReason,
+            OldValues = JsonSerializer.Serialize(new { user.Email, Role = role })
+        });
         await transaction.CommitAsync();
 
         return NoContent();
@@ -102,6 +114,14 @@ public class AccountController(
 
         user.LockReason = null;
         await userManager.UpdateAsync(user);
+        await auditService.LogAsync(new AuditLog
+        {
+            Category = "Security",
+            Action = "UnlockAccount",
+            EntityName = "AppUser",
+            EntityId = user.Id.ToString(),
+            OldValues = JsonSerializer.Serialize(new { user.Email, Role = role })
+        });
         await transaction.CommitAsync();
 
         return NoContent();
@@ -123,11 +143,29 @@ public class AccountController(
             return Forbid();
         }
 
+        bool hasWork = await db.AuditLog.AnyAsync(x => x.UserId == id && x.IsBusiness);
+        if (hasWork && user.LockReason == null)
+        {
+            return Conflict(new { code = "MUST_LOCK_FIRST" });
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync();
+
         IdentityResult result = await userManager.DeleteAsync(user);
         if (result.Succeeded == false)
         {
             return Conflict(new { code = "DELETE_FAILED" });
         }
+
+        await auditService.LogAsync(new AuditLog
+        {
+            Category = "Security",
+            Action = "DeleteAccount",
+            EntityName = "AppUser",
+            EntityId = user.Id.ToString(),
+            OldValues = JsonSerializer.Serialize(new { user.Email, user.FullName, Role = role })
+        });
+        await transaction.CommitAsync();
 
         return NoContent();
     }
