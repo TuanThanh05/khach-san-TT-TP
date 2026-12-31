@@ -41,6 +41,7 @@ builder.Services.AddSingleton<TokenService>();
 builder.Services.AddSingleton<EmailService>();
 builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<AccountEmailService>();
+builder.Services.AddScoped<AdminSeeder>();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
     o.MapInboundClaims = false;
@@ -87,6 +88,12 @@ builder.Services.AddRateLimiter(o =>
 });
 
 var app = builder.Build();
+
+using (IServiceScope scope = app.Services.CreateScope())
+{
+    AdminSeeder seeder = scope.ServiceProvider.GetRequiredService<AdminSeeder>();
+    await seeder.SeedAsync();
+}
 
 if (app.Environment.IsDevelopment())
 {
