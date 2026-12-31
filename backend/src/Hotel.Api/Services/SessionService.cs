@@ -69,6 +69,18 @@ public class SessionService(HotelDbContext db)
 
         await db.SaveChangesAsync();
     }
+
+    public async Task RevokeAllAsync(long userId)
+    {
+        List<RefreshToken> rows = await db.RefreshToken.Where(x => x.UserId == userId && x.RevokeAt == null).ToListAsync();
+        foreach(RefreshToken row in rows)
+        {
+            row.RevokeAt = DateTime.UtcNow;
+        }
+        await db.SaveChangesAsync();
+
+    }
+
     public async Task LogoutAsync(string token)
     {   
         string tokenHash = Hash(token);

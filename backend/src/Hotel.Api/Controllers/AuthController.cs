@@ -9,6 +9,9 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Google.Apis.Auth;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.Identity.Data;
+using System.Data.Common;
+using System.Text.Encodings.Web;
 namespace Hotel.Api.Controllers;
 
 
@@ -47,6 +50,34 @@ public class LoginRequest
 
     [Required]
     public string Password { get; set; } = "";
+}
+
+public class ForgotPasswordRequest
+{
+    [Required, EmailAddress, StringLength(256)]
+    public string Email {get; set;} = "";
+}
+
+public class ResetPasswordRequest
+{
+    [Required]
+    public string UserId {get; set;} ="";
+    [Required]
+    public string Token {get; set;} ="";
+    [Required, StringLength(100, MinimumLength =12)]
+    public string Password {get; set;} ="";
+    [Required, Compare("Password")]
+    public string ConfirmPassword {get; set;} ="";
+}
+
+public class ChangePasswordRequest
+{
+    [Required, StringLength(100, MinimumLength =12)]
+    public string CurrentPassword { get; set;}="";
+    [Required, StringLength(100, MinimumLength =12)]
+    public string Password {get; set;} ="";
+    [Required, Compare("Password")]
+    public string ConfirmPassword {get; set;} ="";
 }
 
 [ApiController]
@@ -237,6 +268,58 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         options.Path = "/api/auth";
         Response.Cookies.Delete("refreshToken", options);
         return NoContent();
+    }
+
+    [EnableRateLimiting("email")]
+    [AllowAnonymous]
+    [HttpPost("forgot-password")]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordRequest request)
+    {
+        AppUser? user = await userManager.FindByEmailAsync(request.Email);
+        if (user != null || user.EmailConfirmed)
+        {
+            string token = await userManager.GeneratePasswordResetTokenAsync(user);
+            string link = config["FrontendURL"] + "/complete-registration#userId=" + user.Id + "&token=" + Uri.EscapeDataString(token);
+            string safeLink = WebUtility.HtmlEncode(link);
+            string html = $"""
+                <p>Xin chào, nếu bạn không phải là người yêu cầu đặt lại mật khẩu, vui lòng bỏ qua email này</p>
+                <p>Đây là <a href="{safeLink}"> đặt mật khẩu, hãy chú ý</a> </p>
+            """;
+            await emailService.SendAsync(request.Email, "Cảnh báo", )
+        }
+
+
+    }
+
+    [AllowAnonymous]
+    [HttpPost("reset-password")]
+    public async Task<IActionResult> ResetPassword(ResetPasswordRequest request)
+    {
+        AppUser? user = await userManager.FindByIdAsync(request.UserId);
+        if (user == null || user.EmailConfirmed)
+        {
+            return Unauthorized (new {code = "INVALID_CREDENTIALS"});
+        }
+        
+        string? email = user.Email;
+        IdentityResult result = await userManager.ResetPasswordAsync(user, request.Token, request.Password);
+        if (result.Succeeded == false)
+        {
+            List<string> errorCodes = GetErrorCodes(result);
+            if (errorCodes.Contains("InvalidToken"))
+            {
+                return BadRequest(new {code ="INVALID_LINK"});
+            }
+            return BadRequest (new {code = "INVALID_PASSWORD", errors = errorCodes});
+        }
+
+        if (user.LockReason == null)
+        {
+            await userManager.SetLockoutEndDateAsync(user, null);
+        }
+        await sessionService.RevokeAllAsync(user.Id);
+        await emailService.SendAsync(email, "Cánh báo", "<p>Bạn đã đổi email thành công, bạn có thể đăng nhập lại</p>");
+        return NoContent();       
     }
 
     [HttpGet("me")]
