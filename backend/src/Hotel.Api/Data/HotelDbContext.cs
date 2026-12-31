@@ -11,6 +11,7 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
     public DbSet<RefreshToken> RefreshToken => Set<RefreshToken>();
     public DbSet<Setting> Setting => Set<Setting>();
     public DbSet<AuditLog> AuditLog => Set<AuditLog>();
+    public DbSet<RoomTierImage> RoomTierImage => Set<RoomTierImage>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
 
@@ -94,7 +95,12 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
             b.HasIndex(x => new { x.IsBusiness, x.CreatedAt });
             b.HasIndex(x => x.UserId);
         });
-
+        modelBuilder.Entity<RoomTierImage>(b =>
+        {
+            b.Property(x => x.Url).HasMaxLength(500);
+            b.Property(x => x.PublicId).HasMaxLength(200);
+            b.HasOne<RoomTier>().WithMany(x => x.Images).HasForeignKey(x => x.RoomTierId);
+        });
     }
 
 }

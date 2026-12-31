@@ -1,31 +1,70 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
 using Hotel.Api.Data;
+using Hotel.Api.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using MySql.Data.MySqlClient;
-using Microsoft.AspNetCore.Authorization;
 
 namespace Hotel.Api.Controllers;
 
-public record CreateRoomTierRequest(
-    [Required, StringLength(100)] string Name,
-    [StringLength(2000)] string? Description,
-    [Range(1.0, 1000.0)] decimal Area,
-    [Range(1,20)] int Capacity,
-    [Required,StringLength(100)] string BedType,
-    [Range(1.0, 1_000_000_000.0)] decimal BasePrice,
-    [Range(1.0, 1_000_000_000.0)] decimal WeekendPrice
-);
+public class RoomTierInfoRequest
+{
+    [Required, StringLength(100)]
+    public string Name { get; set; } = "";
+
+    [StringLength(2000)]
+    public string? Description { get; set; }
+
+    [Range(1.0, 1000.0)]
+    public decimal Area { get; set; }
+
+    [Range(1, 20)]
+    public int Capacity { get; set; }
+
+    [Required, StringLength(100)]
+    public string BedType { get; set; } = "";
+}
+
+public class CreateRoomTierRequest : RoomTierInfoRequest
+{
+    [Range(1000.0, 1000000000.0)]
+    public decimal BasePrice { get; set; }
+
+    [Range(1000.0, 1000000000.0)]
+    public decimal WeekendPrice { get; set; }
+}
+
+public class UpdateRoomTierRequest : RoomTierInfoRequest
+{
+    public List<long>? ImageIds { get; set; }
+}
+
+public class UpdatePriceRequest
+{
+    [Range(1000.0, 1000000000.0)]
+    public decimal BasePrice { get; set; }
+
+    [Range(1000.0, 1000000000.0)]
+    public decimal WeekendPrice { get; set; }
+}
+
+public class UpdateStatusRequest
+{
+    [Required]
+    public bool? IsActive { get; set; }
+}
 
 [ApiController]
 [Route("api/room-tiers")]
-public class RoomTiersController(HotelDbContext db) :  ControllerBase
+public class RoomTiersController(HotelDbContext db, AuditService auditService) : ControllerBase
 {
     [AllowAnonymous]
     [HttpGet]
     public async Task<IActionResult> GetAll()
     {
         List<RoomTier> tiers = await db.RoomTier
+            .Include(x => x.Images.OrderBy(i => i.SortOrder))
             .Where(x => x.IsActive)
             .OrderBy(x => x.BasePrice)
             .ToListAsync();
@@ -37,39 +76,177 @@ public class RoomTiersController(HotelDbContext db) :  ControllerBase
     [HttpGet("{id}")]
     public async Task<IActionResult> GetById(long id)
     {
-        RoomTier? tier = await db.RoomTier.FindAsync(id);
+        RoomTier? tier = await db.RoomTier
+            .Include(x => x.Images.OrderBy(i => i.SortOrder))
+            .FirstOrDefaultAsync(x => x.Id == id && x.IsActive);
 
         if (tier == null)
         {
-            return NotFound();
+            return NotFound(new { code = "ROOM_TIER_NOT_FOUND" });
         }
 
         return Ok(tier);
     }
 
     [Authorize(Roles = "Manager")]
-    [HttpPost]
-    public async Task<ActionResult<RoomTier>> Create(CreateRoomTierRequest request)
+    [HttpGet("manage")]
+    public async Task<IActionResult> GetAllForManager()
     {
-        var tier = new RoomTier
+        List<RoomTier> tiers = await db.RoomTier
+            .Include(x => x.Images.OrderBy(i => i.SortOrder))
+            .OrderBy(x => x.Name)
+            .ToListAsync();
+
+        return Ok(tiers);
+    }
+
+    [Authorize(Roles = "Manager")]
+    [HttpPost]
+    public async Task<IActionResult> Create(CreateRoomTierRequest request)
+    {
+        if (request.BasePrice % 1000 != 0 || request.WeekendPrice % 1000 != 0)
         {
-            Name = request.Name.Trim(),
+            return BadRequest(new { code = "INVALID_PRICE" });
+        }
+
+        string name = request.Name.Trim();
+        bool nameExists = await db.RoomTier.AnyAsync(x => x.Name == name);
+        if (nameExists)
+        {
+            return Conflict(new { code = "ROOM_TIER_NAME_EXISTS" });
+        }
+
+        RoomTier tier = new RoomTier
+        {
+            Name = name,
             Description = request.Description,
             Area = request.Area,
             Capacity = request.Capacity,
-            BedType = request.BedType,
+            BedType = request.BedType.Trim(),
             BasePrice = request.BasePrice,
-            WeekendPrice = request.WeekendPrice,
+            WeekendPrice = request.WeekendPrice
         };
+
+        await using var transaction = await db.Database.BeginTransactionAsync();
         db.RoomTier.Add(tier);
-        try
+        await db.SaveChangesAsync();
+        await Log("Room", "CreateRoomTier", tier.Id, null, JsonSerializer.Serialize(tier));
+        await transaction.CommitAsync();
+
+        return StatusCode(201, tier);
+    }
+
+    [Authorize(Roles = "Manager")]
+    [HttpPut("{id}")]
+    public async Task<IActionResult> Update(long id, UpdateRoomTierRequest request)
+    {
+        RoomTier? tier = await db.RoomTier
+            .Include(x => x.Images)
+            .FirstOrDefaultAsync(x => x.Id == id);
+
+        if (tier == null)
         {
-            await db.SaveChangesAsync();
+            return NotFound(new { code = "ROOM_TIER_NOT_FOUND" });
         }
-        catch (DbUpdateException e) when (e.InnerException is MySqlException { Number: 1062})
+
+        string name = request.Name.Trim();
+        bool nameExists = await db.RoomTier.AnyAsync(x => x.Name == name && x.Id != id);
+        if (nameExists)
         {
-            return Conflict(new {code = "ROOM_TIER_NAME_EXISTS"});
+            return Conflict(new { code = "ROOM_TIER_NAME_EXISTS" });
         }
-        return CreatedAtAction(nameof(GetById), new {id = tier.Id}, tier);
+
+        string oldValues = JsonSerializer.Serialize(tier);
+
+        tier.Name = name;
+        tier.Description = request.Description;
+        tier.Area = request.Area;
+        tier.Capacity = request.Capacity;
+        tier.BedType = request.BedType.Trim();
+
+        if (request.ImageIds != null)
+        {
+            foreach (RoomTierImage image in tier.Images.ToList())
+            {
+                int position = request.ImageIds.IndexOf(image.Id);
+                if (position == -1)
+                {
+                    tier.Images.Remove(image);
+                }
+                else
+                {
+                    image.SortOrder = position;
+                }
+            }
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        await db.SaveChangesAsync();
+        await Log("Room", "UpdateRoomTier", id, oldValues, JsonSerializer.Serialize(tier));
+        await transaction.CommitAsync();
+
+        return NoContent();
+    }
+
+    [Authorize(Roles = "Manager")]
+    [HttpPut("{id}/price")]
+    public async Task<IActionResult> UpdatePrice(long id, UpdatePriceRequest request)
+    {
+        if (request.BasePrice % 1000 != 0 || request.WeekendPrice % 1000 != 0)
+        {
+            return BadRequest(new { code = "INVALID_PRICE" });
+        }
+
+        RoomTier? tier = await db.RoomTier.FirstOrDefaultAsync(x => x.Id == id);
+        if (tier == null)
+        {
+            return NotFound(new { code = "ROOM_TIER_NOT_FOUND" });
+        }
+
+        string oldValues = JsonSerializer.Serialize(new { tier.Name, tier.BasePrice, tier.WeekendPrice });
+        tier.BasePrice = request.BasePrice;
+        tier.WeekendPrice = request.WeekendPrice;
+        string newValues = JsonSerializer.Serialize(new { tier.Name, tier.BasePrice, tier.WeekendPrice });
+
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        await db.SaveChangesAsync();
+        await Log("Pricing", "UpdateRoomTierPrice", id, oldValues, newValues);
+        await transaction.CommitAsync();
+
+        return NoContent();
+    }
+
+    [Authorize(Roles = "Manager")]
+    [HttpPut("{id}/status")]
+    public async Task<IActionResult> UpdateStatus(long id, UpdateStatusRequest request)
+    {
+        RoomTier? tier = await db.RoomTier.FirstOrDefaultAsync(x => x.Id == id);
+        if (tier == null)
+        {
+            return NotFound(new { code = "ROOM_TIER_NOT_FOUND" });
+        }
+
+        string oldValues = JsonSerializer.Serialize(new { tier.Name, tier.IsActive });
+        tier.IsActive = request.IsActive!.Value;
+        string newValues = JsonSerializer.Serialize(new { tier.Name, tier.IsActive });
+
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        await db.SaveChangesAsync();
+        await Log("Room", "UpdateRoomTierStatus", id, oldValues, newValues);
+        await transaction.CommitAsync();
+
+        return NoContent();
+    }
+
+    private async Task Log(string category, string action, long tierId, string? oldValues, string? newValues)
+    {
+        AuditLog log = new AuditLog();
+        log.Category = category;
+        log.Action = action;
+        log.EntityName = "RoomTier";
+        log.EntityId = tierId.ToString();
+        log.OldValues = oldValues;
+        log.NewValues = newValues;
+        await auditService.LogAsync(log);
     }
 }

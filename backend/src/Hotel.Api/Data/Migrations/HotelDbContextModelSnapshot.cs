@@ -259,6 +259,35 @@ namespace Hotel.Api.Data.Migrations
                     b.ToTable("RoomTier");
                 });
 
+            modelBuilder.Entity("Hotel.Api.Data.RoomTierImage", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("PublicId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<long>("RoomTierId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoomTierId");
+
+                    b.ToTable("RoomTierImage");
+                });
+
             modelBuilder.Entity("Hotel.Api.Data.Setting", b =>
                 {
                     b.Property<int>("Id")
@@ -511,6 +540,15 @@ namespace Hotel.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Hotel.Api.Data.RoomTierImage", b =>
+                {
+                    b.HasOne("Hotel.Api.Data.RoomTier", null)
+                        .WithMany("Images")
+                        .HasForeignKey("RoomTierId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<long>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<long>", null)
@@ -560,6 +598,11 @@ namespace Hotel.Api.Data.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Hotel.Api.Data.RoomTier", b =>
+                {
+                    b.Navigation("Images");
                 });
 #pragma warning restore 612, 618
         }
