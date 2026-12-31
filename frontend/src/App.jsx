@@ -1,121 +1,106 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import MainLayout from './layout/MainLayout.jsx'
+import AuthLayout from './layout/AuthLayout.jsx'
+import AuthPage from './pages/auth/AuthPage.jsx'
+import HomePage from './pages/HomePage.jsx'
+import RoomTiers from './components/RoomTiers.jsx'
+import { getProfile, postAuth } from './services/auth.js'
+
+const AdminPreview = import.meta.env.DEV ? lazy(() => import('./layout/AdminLayout.jsx')) : null
+
+const authRoutes = {
+  '#/dang-nhap': 'login',
+  '#/dang-ky': 'register',
+  '#/quen-mat-khau': 'forgot-password',
+  '#/hoan-tat-dang-ky': 'complete-registration',
+  '#/dat-lai-mat-khau': 'reset-password',
+}
+
+function readRoute() {
+  const { pathname, hash } = window.location
+  if (!hash.startsWith('#/') && ['/complete-registration', '/reset-password'].includes(pathname)) {
+    const params = new URLSearchParams(hash.slice(1))
+    const page = pathname === '/reset-password' ? '#/dat-lai-mat-khau' : '#/hoan-tat-dang-ky'
+    return { page, link: { userId: params.get('userId'), token: params.get('token') } }
+  }
+  return { page: hash || '#/' }
+}
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [{ page, link }, setRoute] = useState(readRoute)
+  const [user, setUser] = useState(null)
+  const [logoutError, setLogoutError] = useState(false)
+
+  useEffect(() => {
+    const updatePage = () => {
+      if (window.location.hash.startsWith('#/') && window.location.pathname !== '/') {
+        window.history.replaceState(null, '', '/' + window.location.hash)
+      }
+      setRoute(readRoute())
+      window.scrollTo(0, 0)
+    }
+    window.addEventListener('hashchange', updatePage)
+    return () => window.removeEventListener('hashchange', updatePage)
+  }, [])
+
+  useEffect(() => {
+    if (!sessionStorage.getItem('tt-session')) return
+    let active = true
+    const timer = setTimeout(async () => {
+      try {
+        const { accessToken } = await postAuth('refresh')
+        const profile = await getProfile(accessToken)
+        if (active) setUser(profile)
+      } catch {
+        if (active) sessionStorage.removeItem('tt-session')
+      }
+    }, 0)
+    return () => { active = false; clearTimeout(timer) }
+  }, [])
+
+  async function login(accessToken) {
+    const profile = await getProfile(accessToken)
+    sessionStorage.setItem('tt-session', '1')
+    setUser(profile)
+    window.location.hash = '#/'
+  }
+
+  async function logout() {
+    try {
+      await postAuth('logout')
+      sessionStorage.removeItem('tt-session')
+      setUser(null)
+      setLogoutError(false)
+      window.location.hash = '#/'
+    } catch {
+      setLogoutError(true)
+    }
+  }
+
+  const base = page.split('/').slice(0, 2).join('/')
+  if (AdminPreview && (base === '#/admin-demo' || (base === '#/quan-ly' && user?.roles?.includes('Admin')))) {
+    return (
+      <Suspense fallback={<p className="page-preview">Đang tải trang quản trị…</p>}>
+        <AdminPreview page={page} base={base} />
+      </Suspense>
+    )
+  }
+
+  if (authRoutes[page]) {
+    return (
+      <AuthLayout page={page} user={user} onLogout={logout}>
+        <AuthPage action={authRoutes[page]} link={link} onLogin={login} />
+      </AuthLayout>
+    )
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+    <MainLayout page={page} user={user} onLogout={logout}>
+      {logoutError && <p role="alert">Chưa thể đăng xuất. Vui lòng thử lại.</p>}
+      {page === '#/' ? <HomePage />
+        : page === '#/hang-phong' ? <RoomTiers />
+        : <p className="page-preview">Trang này đang được phát triển.</p>}
+    </MainLayout>
   )
 }
 

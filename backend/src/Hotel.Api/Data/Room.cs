@@ -1,0 +1,12 @@
+namespace Hotel.Api.Data;
+
+public class Room
+{
+    public long Id { get; set; }
+    public long RoomTierId { get; set; }
+    public RoomTier? RoomTier { get; set; }
+    public string RoomNumber { get; set; } = "";
+    public int Floor { get; set; }
+    public string CleaningStatus { get; set; } = "Clean";
+    public bool IsActive { get; set; } = true;
+}

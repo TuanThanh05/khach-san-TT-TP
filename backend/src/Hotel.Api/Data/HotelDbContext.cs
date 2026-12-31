@@ -12,6 +12,8 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
     public DbSet<Setting> Setting => Set<Setting>();
     public DbSet<AuditLog> AuditLog => Set<AuditLog>();
     public DbSet<RoomTierImage> RoomTierImage => Set<RoomTierImage>();
+    public DbSet<Room> Room => Set<Room>();
+public DbSet<ManagerSetting> ManagerSetting => Set<ManagerSetting>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
 
@@ -100,6 +102,25 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
             b.Property(x => x.Url).HasMaxLength(500);
             b.Property(x => x.PublicId).HasMaxLength(200);
             b.HasOne<RoomTier>().WithMany(x => x.Images).HasForeignKey(x => x.RoomTierId);
+        });
+
+        modelBuilder.Entity<Room>(b =>
+        {
+            b.Property(x => x.RoomNumber).HasMaxLength(10);
+            b.Property(x => x.CleaningStatus).HasMaxLength(20);
+            b.HasIndex(x => x.RoomNumber).IsUnique();
+            b.HasOne(x => x.RoomTier).WithMany().HasForeignKey(x => x.RoomTierId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<ManagerSetting>(b =>
+        {
+            b.Property(x => x.Id).ValueGeneratedNever();
+            b.HasData(new ManagerSetting
+            {
+                Id = 1,
+                TotalRooms = 250,
+                AutoStartMaintenance = true,
+                AutoEndMaintenance = false
+            });
         });
     }
 

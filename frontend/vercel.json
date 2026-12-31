@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/complete-registration", "destination": "/index.html" },
+    { "source": "/reset-password", "destination": "/index.html" }
+  ]
+}
