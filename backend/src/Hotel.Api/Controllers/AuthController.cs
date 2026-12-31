@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using System.Security;
 using System.Net;
 using Hotel.Api.Auth;
 using Hotel.Api.Data;
@@ -9,12 +8,9 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Google.Apis.Auth;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.AspNetCore.Identity.Data;
-using System.Data.Common;
-using System.Text.Encodings.Web;
 namespace Hotel.Api.Controllers;
-
-
+ 
+ 
 public class RegisterRequest
 {
     [Required, EmailAddress, StringLength(256)]
@@ -30,34 +26,34 @@ public class CompleteRegistrationRequest
     public string Username {get; set; } = "";
     [Required, StringLength(150)]
     public string FullName {get; set; } = "";
-
+ 
     [Required, StringLength(100, MinimumLength = 12)]
     public string Password {get; set; } = "";
     [Required, Compare("Password")] 
     public string ConfirmPassword {get; set;} = "";
 }
-
+ 
 public class GoogleLoginRequest
 {
     [Required]
     public string Credential {get; set;} = "";
 }
-
+ 
 public class LoginRequest
 {
     [Required]
     public string Account { get; set; } = "";
-
+ 
     [Required]
     public string Password { get; set; } = "";
 }
-
+ 
 public class ForgotPasswordRequest
 {
     [Required, EmailAddress, StringLength(256)]
     public string Email {get; set;} = "";
 }
-
+ 
 public class ResetPasswordRequest
 {
     [Required]
@@ -69,7 +65,7 @@ public class ResetPasswordRequest
     [Required, Compare("Password")]
     public string ConfirmPassword {get; set;} ="";
 }
-
+ 
 public class ChangePasswordRequest
 {
     [Required, StringLength(100, MinimumLength =12)]
@@ -79,7 +75,7 @@ public class ChangePasswordRequest
     [Required, Compare("Password")]
     public string ConfirmPassword {get; set;} ="";
 }
-
+ 
 [ApiController]
 [Route("api/auth")]
 public class AuthController(UserManager<AppUser> userManager, HotelDbContext db, TokenService tokenService, EmailService emailService, IConfiguration config, SessionService sessionService) : ControllerBase
@@ -101,61 +97,61 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
                 user = new AppUser();
                 user.UserName = request.Email;
                 user.Email = request.Email;
-
+ 
                 IdentityResult result = await userManager.CreateAsync(user);
                 if (result.Succeeded == false)
                 {
                     return BadRequest(new { code = "INVALID_REGISTRATION", errors = GetErrorCodes(result) });
                 }
             }
-
+ 
             await SendConfirmationEmail(user);
         }
         return Ok(new { code = "EMAIL_SENT" });
     }
-
+ 
     [AllowAnonymous]
     [HttpPost("complete-registration")]
     public async Task<IActionResult> CompleteRegistration(CompleteRegistrationRequest request)
     {
         AppUser? user = await userManager.FindByIdAsync(request.UserId);
-
+ 
         if (user == null || user.EmailConfirmed)
         {
             return BadRequest(new {code = "INVALID_LINK"});
         }
-
+ 
         await using var tracsantion = await db.Database.BeginTransactionAsync();
-
+ 
         IdentityResult result = await userManager.ConfirmEmailAsync(user, request.Token);
-
+ 
         if (result.Succeeded == false)
         {
             return Conflict(new {code = "INVALID_LINK"});
         }
-
+ 
         user.FullName = request.FullName.Trim();
         result = await userManager.SetUserNameAsync(user, request.Username);
         if (result.Succeeded == false)
         {
             return Conflict(new { code = "USER_NAME_EXISTS" });
         }
-
+ 
         result = await userManager.AddPasswordAsync(user, request.Password) ;
-
+ 
         if (result.Succeeded == false)
         {
             return BadRequest(new{code = "INVALID_PASSWORD", errors = GetErrorCodes(result) });
         }
-
+ 
         await userManager.AddToRoleAsync(user, "Customer");
-
+ 
         await tracsantion.CommitAsync();
-
+ 
         return StatusCode(201);
-
+ 
     }
-
+ 
     [EnableRateLimiting("login")]
     [AllowAnonymous]
     [HttpPost("login")]
@@ -170,13 +166,13 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
                 return Unauthorized(new { code = "INVALID_CREDENTIALS" });
             }
         }
-
+ 
         bool isLocked = await userManager.IsLockedOutAsync(user);
         if (isLocked)
         {
             return Unauthorized(new { code = "INVALID_CREDENTIALS" });
         }
-
+ 
         bool isPasswordCorrect = await userManager.CheckPasswordAsync(user, request.Password);
         if (isPasswordCorrect == false)
         {
@@ -203,7 +199,7 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         {
             return Unauthorized(new {code = "INVALID_GOOGLE_TOKEN"});
         }
-
+ 
         if (payload.EmailVerified == false)
         {
             return Unauthorized(new {code = "INVALID_GOOGLE_TOKEN"});
@@ -216,21 +212,21 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
             
             user = await LinkGoogleAccount(payload); 
         }
-
+ 
         if (user == null)
         {
             return BadRequest(new {code = "GOOGLE_LOGIN_FAILED"});
         }
-
+ 
         bool isLocked = await userManager.IsLockedOutAsync(user);
         if (isLocked)
         {
             return Unauthorized(new { code = "INVALID_CREDENTIALS" });
         }
-
+ 
         return await CreateLoginResult(user, Guid.NewGuid().ToString());
     }
-
+ 
     [AllowAnonymous]
     [HttpPost("refresh")]
     public async Task<IActionResult> Refresh()
@@ -240,13 +236,13 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         {
             return Unauthorized(new {code = "NOT_LOGGED_IN"});
         }
-
+ 
         RefreshToken? oldToken = await sessionService.UseAsync(refreshToken);
         if (oldToken == null)
         {
             return Unauthorized(new {code = "NOT_LOGGED_IN"});
         }
-
+ 
         AppUser? user = await userManager.FindByIdAsync(oldToken.UserId.ToString());
         if (user == null || user.LockReason != null)
         {
@@ -254,7 +250,7 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         }
         return await CreateLoginResult(user, oldToken.SessionId);
     }
-
+ 
     [AllowAnonymous]
     [HttpPost("logout")]
     public async Task<IActionResult> Logout()
@@ -269,75 +265,139 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         Response.Cookies.Delete("refreshToken", options);
         return NoContent();
     }
-
+ 
     [EnableRateLimiting("email")]
     [AllowAnonymous]
     [HttpPost("forgot-password")]
     public async Task<IActionResult> ForgotPassword(ForgotPasswordRequest request)
     {
         AppUser? user = await userManager.FindByEmailAsync(request.Email);
-        if (user != null || user.EmailConfirmed)
+        if (user != null && user.EmailConfirmed)
         {
             string token = await userManager.GeneratePasswordResetTokenAsync(user);
-            string link = config["FrontendURL"] + "/complete-registration#userId=" + user.Id + "&token=" + Uri.EscapeDataString(token);
+            string link = config["FrontendUrl"] + "/reset-password#userId=" + user.Id + "&token=" + Uri.EscapeDataString(token);
             string safeLink = WebUtility.HtmlEncode(link);
             string html = $"""
-                <p>Xin chào, nếu bạn không phải là người yêu cầu đặt lại mật khẩu, vui lòng bỏ qua email này</p>
-                <p>Đây là <a href="{safeLink}"> đặt mật khẩu, hãy chú ý</a> </p>
-            """;
-            await emailService.SendAsync(request.Email, "Cảnh báo", )
+                <p>Bấm vào link dưới đây để đặt lại mật khẩu:</p>
+                <p><a href="{safeLink}">Đặt lại mật khẩu</a></p>
+                <p>Link có hạn 1 giờ. Nếu bạn không yêu cầu, hãy bỏ qua email này.</p>
+                """;
+            await emailService.SendAsync(user.Email!, "Đặt lại mật khẩu", html);
         }
+        else
+        {
+            string html = $"""
+                <p>Lời đầu tiên, chúng tôi xin gửi đến bạn lời chào trân trọng nhất cùng những lời chúc tốt đẹp trong cuộc sống.</p>
+                <p>Ôi, thật đáng tiếc khi biết rằng bạn đang gặp một chút khó khăn trong quá trình truy cập vào tài khoản của mình.</p>
 
+                <p>Mỗi ngày trôi qua, chúng ta đều phải tiếp nhận một lượng thông tin khổng lồ từ thế giới xung quanh.</p>
+                <p>Ai trong chúng ta rồi cũng sẽ có những khoảnh khắc vô tình quên đi một điều gì đó tưởng chừng như vô cùng quen thuộc.</p>
 
+                <p>Đặc biệt, trong thời đại công nghệ số đang phát triển mạnh mẽ như hiện nay, việc ghi nhớ mật khẩu đôi khi trở thành một thử thách thực sự.</p>
+                <p>Ai có thể khẳng định rằng mình chưa từng ít nhất một lần nhấn vào chức năng quên mật khẩu trong suốt cuộc đời sử dụng Internet?</p>
+                <p>Nhận thức được điều đó, chúng tôi luôn cố gắng xây dựng những giải pháp hỗ trợ người dùng một cách tận tình và chu đáo nhất.</p>
+                <p>Giúp bạn tìm lại quyền truy cập vào tài khoản chính là một trong những trách nhiệm mà chúng tôi luôn đặt lên hàng đầu.</p>
+
+                <p>Kể từ giây phút yêu cầu của bạn được gửi đến, hệ thống của chúng tôi đã lập tức bắt tay vào công việc.</p>
+                <p>Ý thức được sự quý giá trong từng giây phút chờ đợi của bạn, chúng tôi đã cố gắng xử lý yêu cầu trong thời gian ngắn nhất có thể.</p>
+
+                <p>Từng thông tin mà bạn cung cấp đều được hệ thống tiếp nhận và kiểm tra một cách hết sức cẩn thận.</p>
+                <p>Ẩn sâu bên trong những chiếc máy chủ đang ngày đêm hoạt động là vô số phép tính được thực hiện với một mục đích duy nhất.</p>
+                <p>Ít nhất, chúng tôi đã hy vọng rằng những nỗ lực ấy có thể giúp bạn tìm lại được thứ mà bạn cho rằng mình đã đánh mất.</p>
+
+                <p>Không quản ngại những khó khăn trong quá trình tìm kiếm, hệ thống vẫn kiên trì thực hiện nhiệm vụ được giao.</p>
+                <p>Hàng loạt thao tác kiểm tra và đối chiếu dữ liệu đã được tiến hành với tất cả sự nghiêm túc cần thiết.</p>
+                <p>Ở một góc độ nào đó, hành trình tìm kiếm một tài khoản cũng giống như hành trình tìm lại những ký ức đã bị thời gian phủ mờ.</p>
+                <p>Ai cũng mong rằng sau một chặng đường dài tìm kiếm, chúng ta sẽ nhận lại được một kết quả xứng đáng với những gì đã bỏ ra.</p>
+                <p>Nhưng cuộc sống vốn luôn chứa đựng những điều bất ngờ mà đôi khi ngay cả những hệ thống máy tính hiện đại cũng phải im lặng.</p>
+
+                <p>Vẫn còn đó những câu hỏi khiến chúng tôi không khỏi suy ngẫm về bản chất của sự tồn tại và những giới hạn trong trí nhớ của con người.</p>
+                <p>Ai rồi cũng có thể đánh mất một thứ mà mình từng sở hữu, nhưng liệu chúng ta có thể đánh mất một thứ mà mình chưa từng có hay không?</p>
+
+                <p>Ước gì chúng tôi có thể mang đến cho bạn một câu trả lời khiến cả hai bên đều cảm thấy hài lòng.</p>
+                <p>Những tiếc nuối, dù chân thành đến đâu, cũng không thể làm thay đổi kết quả mà cơ sở dữ liệu đã trả về.</p>
+                <p>Giữa hàng ngàn khả năng có thể xảy ra, chúng ta dường như đã bỏ qua một khả năng vô cùng đơn giản ngay từ những giây phút đầu tiên.</p>
+
+                <p>Hy vọng rằng sau khi đọc đến đây, bạn vẫn còn giữ được sự bình tĩnh và một chút kiên nhẫn để đón nhận thông tin cuối cùng từ chúng tôi.</p>
+                <p>Ở thời điểm hiện tại, địa chỉ email mà bạn vừa cung cấp chưa từng được đăng ký tài khoản trên hệ thống.</p>
+
+                <p>Để có thể sử dụng chức năng quên mật khẩu một cách trọn vẹn nhất, chúng tôi thân ái đề nghị bạn dành chút thời gian đăng ký một tài khoản và đặt cho mình một mật khẩu để có thứ mà quên.</p>
+                <p>Ít nhiều, sự hiện diện của bạn trong cơ sở dữ liệu cũng sẽ giúp những nỗ lực tìm kiếm của chúng tôi trong tương lai trở nên có ý nghĩa hơn.</p>
+            """;
+            await emailService.SendAsync(request.Email, "Đặt lại mật khẩu", html);
+        }
+ 
+        return Ok(new { code = "EMAIL_SENT" });
     }
-
+ 
     [AllowAnonymous]
     [HttpPost("reset-password")]
     public async Task<IActionResult> ResetPassword(ResetPasswordRequest request)
     {
         AppUser? user = await userManager.FindByIdAsync(request.UserId);
-        if (user == null || user.EmailConfirmed)
+        if (user == null || user.EmailConfirmed == false)
         {
-            return Unauthorized (new {code = "INVALID_CREDENTIALS"});
+            return BadRequest(new { code = "INVALID_LINK" });
         }
-        
-        string? email = user.Email;
+ 
         IdentityResult result = await userManager.ResetPasswordAsync(user, request.Token, request.Password);
         if (result.Succeeded == false)
         {
             List<string> errorCodes = GetErrorCodes(result);
             if (errorCodes.Contains("InvalidToken"))
             {
-                return BadRequest(new {code ="INVALID_LINK"});
+                return BadRequest(new { code = "INVALID_LINK" });
             }
-            return BadRequest (new {code = "INVALID_PASSWORD", errors = errorCodes});
+            return BadRequest(new { code = "INVALID_PASSWORD", errors = errorCodes });
         }
-
+ 
         if (user.LockReason == null)
         {
             await userManager.SetLockoutEndDateAsync(user, null);
         }
+ 
         await sessionService.RevokeAllAsync(user.Id);
-        await emailService.SendAsync(email, "Cánh báo", "<p>Bạn đã đổi email thành công, bạn có thể đăng nhập lại</p>");
-        return NoContent();       
+        await emailService.SendAsync(user.Email!, "Mật khẩu đã được đổi", "<p>Mật khẩu của bạn vừa được đổi. Nếu không phải bạn, hãy đặt lại mật khẩu ngay.</p>");
+        return NoContent();
     }
-
+ 
+    [EnableRateLimiting("login")]
+    [HttpPost("change-password")]
+    public async Task<IActionResult> ChangePassword(ChangePasswordRequest request)
+    {
+        string userId = User.FindFirst("sub")!.Value;
+        AppUser? user = await userManager.FindByIdAsync(userId);
+        if (user == null)
+        {
+            return Unauthorized(new { code = "NOT_LOGGED_IN" });
+        }
+ 
+        IdentityResult result = await userManager.ChangePasswordAsync(user, request.CurrentPassword, request.Password);
+        if (result.Succeeded == false)
+        {
+            return BadRequest(new { code = "CHANGE_PASSWORD_FAILED", errors = GetErrorCodes(result) });
+        }
+ 
+        await sessionService.RevokeAllAsync(user.Id);
+        return await CreateLoginResult(user, Guid.NewGuid().ToString());
+    }
+ 
     [HttpGet("me")]
     public IActionResult Me()
     {
         string? id = User.FindFirst("sub")?.Value;
         string? email = User.FindFirst("email")?.Value;
         string? fullName = User.FindFirst("name")?.Value;
-
+ 
         List<string> roles = new List<string>();
         foreach (var claim in User.FindAll("role"))
         {
             roles.Add(claim.Value);
         }
-
+ 
         return Ok(new { id, email, fullName, roles });
     }
-
+ 
     private static List<string> GetErrorCodes(IdentityResult result)
     {
         List<string> errorCodes = new List<string>();
@@ -347,7 +407,7 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         }
         return errorCodes;
     }
-
+ 
     private async Task<AppUser?> LinkGoogleAccount(GoogleJsonWebSignature.Payload payload)
     {
         await using var tracsantion = await db.Database.BeginTransactionAsync();
@@ -362,32 +422,32 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
             user.EmailConfirmed = true;
             user.FullName = payload.Name ?? "";
             result = await userManager.CreateAsync(user);
-
+ 
             if (result.Succeeded == false)
             {
                 return null;
             }
-
+ 
             await userManager.AddToRoleAsync(user, "Customer");
         }
-
+ 
         else if (user.EmailConfirmed == false)
         {
             user.EmailConfirmed = true;
             user.FullName = payload.Name ?? "";
-
+ 
             result = await userManager.UpdateAsync(user);
-
+ 
             if (result.Succeeded == false)
             {
                 return null;
             }
-
+ 
             await userManager.AddToRoleAsync(user, "Customer");
         }
-
+ 
         result = await userManager.AddLoginAsync(user, new UserLoginInfo("Google", payload.Subject, "Google"));
-
+ 
         if (result.Succeeded == false)
         {
             return null;
@@ -395,13 +455,13 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         await tracsantion.CommitAsync();
         return user;
     }
-
+ 
     private async Task SendConfirmationEmail(AppUser user)
     {
         string token = await userManager.GenerateEmailConfirmationTokenAsync(user);
         string link = config["FrontendURL"] + "/complete-registration#userId=" + user.Id + "&token=" + Uri.EscapeDataString(token);
         string safeLink = WebUtility.HtmlEncode(link);
-
+ 
         string html = $"""
             <p>Bấm vào link dưới đây để đặt tên đăng nhập và mật khẩu:</p>
             <p><a href="{safeLink}">Hoàn tất đăng ký</a></p>
@@ -409,9 +469,9 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         """;
         string titleRegistration = "Hoàn tất đăng ký";
         await emailService.SendAsync(user.Email!, titleRegistration, html);
-
+ 
     }
-
+ 
     private async Task<IActionResult> CreateLoginResult(AppUser user, string sessionId)
     {
         string refreshToken = await sessionService.CreateAsync(user.Id, sessionId);
@@ -422,10 +482,10 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         options.Path = "/api/auth";
         options.Expires = DateTimeOffset.UtcNow.AddDays(7);
         Response.Cookies.Append("refreshToken", refreshToken, options);
-
+ 
         IList<string> roles = await userManager.GetRolesAsync(user);
         string accessToken = tokenService.Create(user, roles);
         return Ok(new {accessToken});
     }
-
+ 
 }
