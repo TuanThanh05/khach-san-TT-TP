@@ -13,7 +13,7 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
     public DbSet<AuditLog> AuditLog => Set<AuditLog>();
     public DbSet<RoomTierImage> RoomTierImage => Set<RoomTierImage>();
     public DbSet<Room> Room => Set<Room>();
-public DbSet<ManagerSetting> ManagerSetting => Set<ManagerSetting>();
+    public DbSet<ManagerSetting> ManagerSetting => Set<ManagerSetting>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
 
@@ -24,6 +24,7 @@ public DbSet<ManagerSetting> ManagerSetting => Set<ManagerSetting>();
             b.Property(x => x.FullName).HasMaxLength(150);
             b.Property(x => x.LockReason).HasMaxLength(500);
             b.HasIndex(x => x.NormalizedEmail).HasDatabaseName("EmailIndex").IsUnique();
+            b.Property(x => x.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP(6)");
         }
         );
         string[] roles = ["Customer", "Receptionist", "Housekeeper", "Manager", "Admin"];
