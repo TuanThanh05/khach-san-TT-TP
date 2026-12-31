@@ -42,6 +42,7 @@ builder.Services.AddSingleton<EmailService>();
 builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<AccountEmailService>();
 builder.Services.AddScoped<AdminSeeder>();
+builder.Services.AddScoped<AccountRuleService>();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
     o.MapInboundClaims = false;
@@ -73,7 +74,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 });
 
 builder.Services.AddAuthorizationBuilder()
-    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
+    .AddPolicy("Confirmed", policy => policy.RequireAuthenticatedUser().RequireClaim("confirmed", "yes"));
 
 builder.Services.AddRateLimiter(o =>
 {

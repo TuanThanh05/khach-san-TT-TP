@@ -5,7 +5,6 @@ using Hotel.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace Hotel.Api.Controllers;
 
@@ -47,7 +46,8 @@ public class StaffController(
     UserManager<AppUser> userManager,
     HotelDbContext db,
     SessionService sessionService,
-    AccountEmailService accountEmailService) : ControllerBase
+    AccountEmailService accountEmailService,
+    AccountRuleService accountRuleService) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetAll()
@@ -88,7 +88,7 @@ public class StaffController(
 
         await using var transaction = await db.Database.BeginTransactionAsync();
 
-        if (request.Role == "Manager" && await HasActiveManager())
+        if (request.Role == "Manager" && await accountRuleService.HasActiveManagerAsync())
         {
             return Conflict(new { code = "MANAGER_EXISTS" });
         }
@@ -150,7 +150,7 @@ public class StaffController(
 
         await using var transaction = await db.Database.BeginTransactionAsync();
 
-        if (request.Role == "Manager" && await HasActiveManager())
+        if (request.Role == "Manager" && await accountRuleService.HasActiveManagerAsync())
         {
             return Conflict(new { code = "MANAGER_EXISTS" });
         }
@@ -162,21 +162,5 @@ public class StaffController(
         await transaction.CommitAsync();
 
         return NoContent();
-    }
-
-    private async Task<bool> HasActiveManager()
-    {
-        await db.Database.ExecuteSqlRawAsync("SELECT Id FROM AspNetRoles WHERE Name = 'Manager' FOR UPDATE");
-
-        IList<AppUser> managers = await userManager.GetUsersInRoleAsync("Manager");
-        foreach (AppUser manager in managers)
-        {
-            if (manager.LockReason == null)
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

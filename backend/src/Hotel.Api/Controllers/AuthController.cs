@@ -76,6 +76,12 @@ public class ChangePasswordRequest
     public string ConfirmPassword {get; set;} ="";
 }
 
+public class ConfirmPasswordRequest
+{
+    [Required]
+    public string Password { get; set; } = "";
+}
+
 [ApiController]
 [Route("api/auth")]
 public class AuthController(UserManager<AppUser> userManager, HotelDbContext db, TokenService tokenService, EmailService emailService, IConfiguration config, SessionService sessionService, AccountEmailService accountEmailService) : ControllerBase
@@ -184,6 +190,12 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
             return Unauthorized(new { code = "INVALID_CREDENTIALS" });
         }
         await userManager.ResetAccessFailedCountAsync(user);
+
+        if (user.LockReason != null)
+        {
+            return Unauthorized(new { code = "ACCOUNT_LOCKED" });
+        }
+
         return await CreateLoginResult(user, Guid.NewGuid().ToString());
     }
 
@@ -222,10 +234,9 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
             return BadRequest(new {code = "GOOGLE_LOGIN_FAILED"});
         }
 
-        bool isLocked = await userManager.IsLockedOutAsync(user);
-        if (isLocked)
+        if (user.LockReason != null)
         {
-            return Unauthorized(new { code = "INVALID_CREDENTIALS" });
+            return Unauthorized(new { code = "ACCOUNT_LOCKED" });
         }
 
         return await CreateLoginResult(user, Guid.NewGuid().ToString());
@@ -384,6 +395,35 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
 
         await sessionService.RevokeAllAsync(user.Id);
         return await CreateLoginResult(user, Guid.NewGuid().ToString());
+    }
+
+    [EnableRateLimiting("login")]
+    [HttpPost("confirm-password")]
+    public async Task<IActionResult> ConfirmPassword(ConfirmPasswordRequest request)
+    {
+        string userId = User.FindFirst("sub")!.Value;
+        AppUser? user = await userManager.FindByIdAsync(userId);
+        if (user == null)
+        {
+            return Unauthorized(new { code = "NOT_LOGGED_IN" });
+        }
+
+        if (await userManager.IsLockedOutAsync(user))
+        {
+            return BadRequest(new { code = "TOO_MANY_WRONG_PASSWORDS" });
+        }
+
+        bool isPasswordCorrect = await userManager.CheckPasswordAsync(user, request.Password);
+        if (isPasswordCorrect == false)
+        {
+            await userManager.AccessFailedAsync(user);
+            return BadRequest(new { code = "WRONG_PASSWORD" });
+        }
+        await userManager.ResetAccessFailedCountAsync(user);
+
+        IList<string> roles = await userManager.GetRolesAsync(user);
+        string confirmedToken = tokenService.CreateConfirmed(user, roles);
+        return Ok(new { confirmedToken });
     }
 
     [HttpGet("me")]
