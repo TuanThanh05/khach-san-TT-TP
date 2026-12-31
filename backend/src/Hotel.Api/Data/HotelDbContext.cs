@@ -9,6 +9,7 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
 {
     public DbSet<RoomTier> RoomTier => Set<RoomTier>();
     public DbSet<RefreshToken> RefreshToken => Set<RefreshToken>();
+    public DbSet<Setting> Setting => Set<Setting>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
 
@@ -50,6 +51,31 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
             b.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId);
         }
         );
+
+        modelBuilder.Entity<Setting>(b =>
+        {
+            b.Property(x => x.Id).ValueGeneratedNever();
+            b.Property(x => x.HotelName).HasMaxLength(150);
+            b.Property(x => x.Address).HasMaxLength(300);
+            b.Property(x => x.Phone).HasMaxLength(20);
+            b.Property(x => x.Email).HasMaxLength(256);
+            b.Property(x => x.LogoUrl).HasMaxLength(500);
+            b.Property(x => x.TaxCode).HasMaxLength(20);
+            b.Property(x => x.EmailSenderName).HasMaxLength(100);
+            b.HasData(new Setting
+            {
+                Id = 1,
+                HotelName = "Khách sạn TT TP",
+                IsBookingOpen = true,
+                HoldMinutes = 15,
+                MaxNights = 30,
+                MaxRooms = 5,
+                MaxAdvanceDays = 365,
+                IsVnpayEnabled = true,
+                EmailSenderName = "Khách sạn TT TP",
+                CheckoutReminderHours = 2
+            });
+        });
 
     }
 

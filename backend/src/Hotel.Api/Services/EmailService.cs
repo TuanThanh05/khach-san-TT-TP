@@ -1,9 +1,10 @@
 using System.Net;
 using System.Net.Mail;
+using Hotel.Api.Data;
 
 namespace Hotel.Api.Services;
 
-public class EmailService(IConfiguration config)
+public class EmailService(IConfiguration config, SettingService settingService)
 {
     public async Task SendAsync(string toEmail, string subject, string html)
     {
@@ -12,8 +13,10 @@ public class EmailService(IConfiguration config)
         string fromEmail = config["Email:Address"]!;
         string password = config["Email:Password"]!;
 
+        Setting setting = await settingService.GetAsync();
+
         using MailMessage message = new MailMessage();
-        message.From = new MailAddress(fromEmail, "Khách sạn TT TP");
+        message.From = new MailAddress(fromEmail, setting.EmailSenderName);
         message.To.Add(toEmail);
         message.Subject = subject;
         message.Body = html;

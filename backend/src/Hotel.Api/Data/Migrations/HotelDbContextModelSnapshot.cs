@@ -177,6 +177,82 @@ namespace Hotel.Api.Data.Migrations
                     b.ToTable("RoomTier");
                 });
 
+            modelBuilder.Entity("Hotel.Api.Data.Setting", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)");
+
+                    b.Property<int>("CheckoutReminderHours")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<string>("EmailSenderName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<int>("HoldMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<string>("HotelName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<bool>("IsBookingOpen")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("IsVnpayEnabled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("LogoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<int>("MaxAdvanceDays")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MaxNights")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MaxRooms")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("TaxCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Setting");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            CheckoutReminderHours = 2,
+                            EmailSenderName = "Khách sạn TT TP",
+                            HoldMinutes = 15,
+                            HotelName = "Khách sạn TT TP",
+                            IsBookingOpen = true,
+                            IsVnpayEnabled = true,
+                            MaxAdvanceDays = 365,
+                            MaxNights = 30,
+                            MaxRooms = 5
+                        });
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<long>", b =>
                 {
                     b.Property<long>("Id")
