@@ -9,8 +9,8 @@ using Microsoft.AspNetCore.Mvc;
 using Google.Apis.Auth;
 using Microsoft.AspNetCore.RateLimiting;
 namespace Hotel.Api.Controllers;
- 
- 
+
+
 public class RegisterRequest
 {
     [Required, EmailAddress, StringLength(256)]
@@ -26,34 +26,34 @@ public class CompleteRegistrationRequest
     public string Username {get; set; } = "";
     [Required, StringLength(150)]
     public string FullName {get; set; } = "";
- 
+
     [Required, StringLength(100, MinimumLength = 12)]
     public string Password {get; set; } = "";
     [Required, Compare("Password")] 
     public string ConfirmPassword {get; set;} = "";
 }
- 
+
 public class GoogleLoginRequest
 {
     [Required]
     public string Credential {get; set;} = "";
 }
- 
+
 public class LoginRequest
 {
     [Required]
     public string Account { get; set; } = "";
- 
+
     [Required]
     public string Password { get; set; } = "";
 }
- 
+
 public class ForgotPasswordRequest
 {
     [Required, EmailAddress, StringLength(256)]
     public string Email {get; set;} = "";
 }
- 
+
 public class ResetPasswordRequest
 {
     [Required]
@@ -65,7 +65,7 @@ public class ResetPasswordRequest
     [Required, Compare("Password")]
     public string ConfirmPassword {get; set;} ="";
 }
- 
+
 public class ChangePasswordRequest
 {
     [Required, StringLength(100, MinimumLength =12)]
@@ -75,10 +75,10 @@ public class ChangePasswordRequest
     [Required, Compare("Password")]
     public string ConfirmPassword {get; set;} ="";
 }
- 
+
 [ApiController]
 [Route("api/auth")]
-public class AuthController(UserManager<AppUser> userManager, HotelDbContext db, TokenService tokenService, EmailService emailService, IConfiguration config, SessionService sessionService) : ControllerBase
+public class AuthController(UserManager<AppUser> userManager, HotelDbContext db, TokenService tokenService, EmailService emailService, IConfiguration config, SessionService sessionService, AccountEmailService accountEmailService) : ControllerBase
 {
     [EnableRateLimiting("email")]
     [AllowAnonymous]
@@ -97,61 +97,65 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
                 user = new AppUser();
                 user.UserName = request.Email;
                 user.Email = request.Email;
- 
+
                 IdentityResult result = await userManager.CreateAsync(user);
                 if (result.Succeeded == false)
                 {
                     return BadRequest(new { code = "INVALID_REGISTRATION", errors = GetErrorCodes(result) });
                 }
             }
- 
-            await SendConfirmationEmail(user);
+
+            await accountEmailService.SendConfirmationAsync(user);
         }
         return Ok(new { code = "EMAIL_SENT" });
     }
- 
+
     [AllowAnonymous]
     [HttpPost("complete-registration")]
     public async Task<IActionResult> CompleteRegistration(CompleteRegistrationRequest request)
     {
         AppUser? user = await userManager.FindByIdAsync(request.UserId);
- 
+
         if (user == null || user.EmailConfirmed)
         {
             return BadRequest(new {code = "INVALID_LINK"});
         }
- 
+
         await using var tracsantion = await db.Database.BeginTransactionAsync();
- 
+
         IdentityResult result = await userManager.ConfirmEmailAsync(user, request.Token);
- 
+
         if (result.Succeeded == false)
         {
             return Conflict(new {code = "INVALID_LINK"});
         }
- 
-        user.FullName = request.FullName.Trim();
+
+        IList<string> roles = await userManager.GetRolesAsync(user);
+        if (roles.Count == 0)
+        {
+            user.FullName = request.FullName.Trim();
+            await userManager.AddToRoleAsync(user, "Customer");
+        }
+
         result = await userManager.SetUserNameAsync(user, request.Username);
         if (result.Succeeded == false)
         {
             return Conflict(new { code = "USER_NAME_EXISTS" });
         }
- 
+
         result = await userManager.AddPasswordAsync(user, request.Password) ;
- 
+
         if (result.Succeeded == false)
         {
             return BadRequest(new{code = "INVALID_PASSWORD", errors = GetErrorCodes(result) });
         }
- 
-        await userManager.AddToRoleAsync(user, "Customer");
- 
+
         await tracsantion.CommitAsync();
- 
+
         return StatusCode(201);
- 
+
     }
- 
+
     [EnableRateLimiting("login")]
     [AllowAnonymous]
     [HttpPost("login")]
@@ -166,13 +170,13 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
                 return Unauthorized(new { code = "INVALID_CREDENTIALS" });
             }
         }
- 
+
         bool isLocked = await userManager.IsLockedOutAsync(user);
         if (isLocked)
         {
             return Unauthorized(new { code = "INVALID_CREDENTIALS" });
         }
- 
+
         bool isPasswordCorrect = await userManager.CheckPasswordAsync(user, request.Password);
         if (isPasswordCorrect == false)
         {
@@ -182,7 +186,7 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         await userManager.ResetAccessFailedCountAsync(user);
         return await CreateLoginResult(user, Guid.NewGuid().ToString());
     }
-    
+
     [EnableRateLimiting("login")]
     [AllowAnonymous]
     [HttpPost("google")]
@@ -199,34 +203,34 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         {
             return Unauthorized(new {code = "INVALID_GOOGLE_TOKEN"});
         }
- 
+
         if (payload.EmailVerified == false)
         {
             return Unauthorized(new {code = "INVALID_GOOGLE_TOKEN"});
         }
-        
+
         AppUser? user = await userManager.FindByLoginAsync("Google", payload.Subject);
-        
+
         if (user == null)
         {
-            
+
             user = await LinkGoogleAccount(payload); 
         }
- 
+
         if (user == null)
         {
             return BadRequest(new {code = "GOOGLE_LOGIN_FAILED"});
         }
- 
+
         bool isLocked = await userManager.IsLockedOutAsync(user);
         if (isLocked)
         {
             return Unauthorized(new { code = "INVALID_CREDENTIALS" });
         }
- 
+
         return await CreateLoginResult(user, Guid.NewGuid().ToString());
     }
- 
+
     [AllowAnonymous]
     [HttpPost("refresh")]
     public async Task<IActionResult> Refresh()
@@ -236,13 +240,13 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         {
             return Unauthorized(new {code = "NOT_LOGGED_IN"});
         }
- 
+
         RefreshToken? oldToken = await sessionService.UseAsync(refreshToken);
         if (oldToken == null)
         {
             return Unauthorized(new {code = "NOT_LOGGED_IN"});
         }
- 
+
         AppUser? user = await userManager.FindByIdAsync(oldToken.UserId.ToString());
         if (user == null || user.LockReason != null)
         {
@@ -250,7 +254,7 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         }
         return await CreateLoginResult(user, oldToken.SessionId);
     }
- 
+
     [AllowAnonymous]
     [HttpPost("logout")]
     public async Task<IActionResult> Logout()
@@ -265,7 +269,7 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         Response.Cookies.Delete("refreshToken", options);
         return NoContent();
     }
- 
+
     [EnableRateLimiting("email")]
     [AllowAnonymous]
     [HttpPost("forgot-password")]
@@ -326,10 +330,10 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
             """;
             await emailService.SendAsync(request.Email, "Đặt lại mật khẩu", html);
         }
- 
+
         return Ok(new { code = "EMAIL_SENT" });
     }
- 
+
     [AllowAnonymous]
     [HttpPost("reset-password")]
     public async Task<IActionResult> ResetPassword(ResetPasswordRequest request)
@@ -339,7 +343,7 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         {
             return BadRequest(new { code = "INVALID_LINK" });
         }
- 
+
         IdentityResult result = await userManager.ResetPasswordAsync(user, request.Token, request.Password);
         if (result.Succeeded == false)
         {
@@ -350,17 +354,17 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
             }
             return BadRequest(new { code = "INVALID_PASSWORD", errors = errorCodes });
         }
- 
+
         if (user.LockReason == null)
         {
             await userManager.SetLockoutEndDateAsync(user, null);
         }
- 
+
         await sessionService.RevokeAllAsync(user.Id);
         await emailService.SendAsync(user.Email!, "Mật khẩu đã được đổi", "<p>Mật khẩu của bạn vừa được đổi. Nếu không phải bạn, hãy đặt lại mật khẩu ngay.</p>");
         return NoContent();
     }
- 
+
     [EnableRateLimiting("login")]
     [HttpPost("change-password")]
     public async Task<IActionResult> ChangePassword(ChangePasswordRequest request)
@@ -371,33 +375,33 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         {
             return Unauthorized(new { code = "NOT_LOGGED_IN" });
         }
- 
+
         IdentityResult result = await userManager.ChangePasswordAsync(user, request.CurrentPassword, request.Password);
         if (result.Succeeded == false)
         {
             return BadRequest(new { code = "CHANGE_PASSWORD_FAILED", errors = GetErrorCodes(result) });
         }
- 
+
         await sessionService.RevokeAllAsync(user.Id);
         return await CreateLoginResult(user, Guid.NewGuid().ToString());
     }
- 
+
     [HttpGet("me")]
     public IActionResult Me()
     {
         string? id = User.FindFirst("sub")?.Value;
         string? email = User.FindFirst("email")?.Value;
         string? fullName = User.FindFirst("name")?.Value;
- 
+
         List<string> roles = new List<string>();
         foreach (var claim in User.FindAll("role"))
         {
             roles.Add(claim.Value);
         }
- 
+
         return Ok(new { id, email, fullName, roles });
     }
- 
+
     private static List<string> GetErrorCodes(IdentityResult result)
     {
         List<string> errorCodes = new List<string>();
@@ -407,13 +411,13 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         }
         return errorCodes;
     }
- 
+
     private async Task<AppUser?> LinkGoogleAccount(GoogleJsonWebSignature.Payload payload)
     {
         await using var tracsantion = await db.Database.BeginTransactionAsync();
         AppUser? user = await userManager.FindByEmailAsync(payload.Email);
         IdentityResult result;
-        
+
         if (user == null)
         {
             user = new AppUser();
@@ -422,32 +426,36 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
             user.EmailConfirmed = true;
             user.FullName = payload.Name ?? "";
             result = await userManager.CreateAsync(user);
- 
+
             if (result.Succeeded == false)
             {
                 return null;
             }
- 
+
             await userManager.AddToRoleAsync(user, "Customer");
         }
- 
+
         else if (user.EmailConfirmed == false)
         {
             user.EmailConfirmed = true;
-            user.FullName = payload.Name ?? "";
- 
+
             result = await userManager.UpdateAsync(user);
- 
+
             if (result.Succeeded == false)
             {
                 return null;
             }
- 
-            await userManager.AddToRoleAsync(user, "Customer");
+
+            IList<string> roles = await userManager.GetRolesAsync(user);
+            if (roles.Count == 0)
+            {
+                user.FullName = payload.Name ?? "";
+                await userManager.AddToRoleAsync(user, "Customer");
+            }
         }
- 
+
         result = await userManager.AddLoginAsync(user, new UserLoginInfo("Google", payload.Subject, "Google"));
- 
+
         if (result.Succeeded == false)
         {
             return null;
@@ -455,23 +463,7 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         await tracsantion.CommitAsync();
         return user;
     }
- 
-    private async Task SendConfirmationEmail(AppUser user)
-    {
-        string token = await userManager.GenerateEmailConfirmationTokenAsync(user);
-        string link = config["FrontendURL"] + "/complete-registration#userId=" + user.Id + "&token=" + Uri.EscapeDataString(token);
-        string safeLink = WebUtility.HtmlEncode(link);
- 
-        string html = $"""
-            <p>Bấm vào link dưới đây để đặt tên đăng nhập và mật khẩu:</p>
-            <p><a href="{safeLink}">Hoàn tất đăng ký</a></p>
-            <p>Link có hạn 1 giờ và chỉ dùng được một lần.</p>
-        """;
-        string titleRegistration = "Hoàn tất đăng ký";
-        await emailService.SendAsync(user.Email!, titleRegistration, html);
- 
-    }
- 
+
     private async Task<IActionResult> CreateLoginResult(AppUser user, string sessionId)
     {
         string refreshToken = await sessionService.CreateAsync(user.Id, sessionId);
@@ -482,10 +474,10 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         options.Path = "/api/auth";
         options.Expires = DateTimeOffset.UtcNow.AddDays(7);
         Response.Cookies.Append("refreshToken", refreshToken, options);
- 
+
         IList<string> roles = await userManager.GetRolesAsync(user);
         string accessToken = tokenService.Create(user, roles);
         return Ok(new {accessToken});
     }
- 
+
 }

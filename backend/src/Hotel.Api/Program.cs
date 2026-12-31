@@ -40,9 +40,25 @@ var jwtKey = config["Jwt:Key"] ?? throw new InvalidOperationException("Undefined
 builder.Services.AddSingleton<TokenService>();
 builder.Services.AddSingleton<EmailService>();
 builder.Services.AddScoped<SessionService>();
+builder.Services.AddScoped<AccountEmailService>();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
     o.MapInboundClaims = false;
+    o.Events = new JwtBearerEvents
+    {
+        OnTokenValidated = async context =>
+        {
+            var userManager = context.HttpContext.RequestServices.GetRequiredService<UserManager<AppUser>>();
+            string userId = context.Principal!.FindFirst("sub")!.Value;
+            string? stamp = context.Principal.FindFirst("stamp")?.Value;
+
+            AppUser? user = await userManager.FindByIdAsync(userId);
+            if (user == null || user.LockReason != null || SessionService.Hash(user.SecurityStamp!) != stamp)
+            {
+                context.Fail("Session ended");
+            }
+        }
+    };
     o.TokenValidationParameters = new TokenValidationParameters
     {
         ValidIssuer = config["Jwt:Issuer"],

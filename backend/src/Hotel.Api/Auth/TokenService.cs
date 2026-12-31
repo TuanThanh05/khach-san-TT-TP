@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text;
 using Hotel.Api.Data;
+using Hotel.Api.Services;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
@@ -15,6 +16,7 @@ public class TokenService(IConfiguration config)
             new("sub", user.Id.ToString()),
             new("email", user.Email!),
             new("name", user.FullName),
+            new("stamp", SessionService.Hash(user.SecurityStamp!)),
         };
         claims.AddRange(roles.Select(r => new Claim("role", r)));
 

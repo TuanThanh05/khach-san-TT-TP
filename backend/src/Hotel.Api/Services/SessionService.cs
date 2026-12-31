@@ -1,9 +1,7 @@
 using System.Security.Cryptography;
-using System.Security.Policy;
 using System.Text;
 using Hotel.Api.Data;
 using Microsoft.EntityFrameworkCore;
-using Mysqlx.Resultset;
 
 namespace Hotel.Api.Services;
 

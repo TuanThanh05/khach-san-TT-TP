@@ -18,6 +18,7 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
         {
             b.Property(x => x.FullName).HasMaxLength(150);
             b.Property(x => x.LockReason).HasMaxLength(500);
+            b.HasIndex(x => x.NormalizedEmail).HasDatabaseName("EmailIndex").IsUnique();
         }
         );
         string[] roles = ["Customer", "Receptionist", "Housekeeper", "Manager", "Admin"];
