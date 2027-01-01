@@ -47,6 +47,8 @@ builder.Services.AddScoped<AccountRuleService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<AuditService>();
 builder.Services.AddScoped<PriceService>();
+builder.Services.AddScoped<AvailabilityService>();
+builder.Services.AddScoped<RoomSearchService>();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
     o.MapInboundClaims = false;

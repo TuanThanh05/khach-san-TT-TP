@@ -19,6 +19,8 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
     public DbSet<CancellationFee> CancellationFee => Set<CancellationFee>();
     public DbSet<Tax> Tax => Set<Tax>();
     public DbSet<RoomConditionLog> RoomConditionLog => Set<RoomConditionLog>();
+    public DbSet<Booking> Booking => Set<Booking>();
+    public DbSet<BookingItem> BookingItem => Set<BookingItem>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
 
@@ -176,6 +178,22 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
             b.Property(x => x.NewCondition).HasMaxLength(20);
             b.Property(x => x.UserName).HasMaxLength(256);
             b.HasOne<Room>().WithMany().HasForeignKey(x => x.RoomId);
+        });
+
+        modelBuilder.Entity<Booking>(b =>
+        {
+            b.Property(x => x.Status).HasMaxLength(30);
+            b.Property(x => x.StartDate).HasColumnType("date")
+                .HasConversion(v => v.ToDateTime(TimeOnly.MinValue), v => DateOnly.FromDateTime(v));
+            b.Property(x => x.EndDate).HasColumnType("date")
+                .HasConversion(v => v.ToDateTime(TimeOnly.MinValue), v => DateOnly.FromDateTime(v));
+            b.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            b.HasMany(x => x.Items).WithOne(x => x.Booking).HasForeignKey(x => x.BookingId);
+        });
+
+        modelBuilder.Entity<BookingItem>(b =>
+        {
+            b.HasOne<RoomTier>().WithMany().HasForeignKey(x => x.RoomTierId).OnDelete(DeleteBehavior.Restrict);
         });
 
     }
