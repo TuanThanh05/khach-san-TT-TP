@@ -187,14 +187,64 @@ namespace Hotel.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    b.Property<decimal>("AmountDueNow")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<string>("CancellationRules")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
+                    b.Property<int>("CheckInHour")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CheckOutHour")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("ContactEmail")
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<string>("ContactName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<string>("ContactPhone")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<int>("DepositPercent")
+                        .HasColumnType("int");
 
                     b.Property<DateTime>("EndDate")
                         .HasColumnType("date");
 
                     b.Property<DateTime?>("HoldUntil")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("IsForOthers")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("LateCheckoutRules")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
+                    b.Property<string>("PaymentType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
 
                     b.Property<DateTime>("StartDate")
                         .HasColumnType("date");
@@ -204,14 +254,60 @@ namespace Hotel.Api.Data.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("varchar(30)");
 
+                    b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<string>("TaxName")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<int>("TaxPercent")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("TotalPrice")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
                     b.Property<long?>("UserId")
                         .HasColumnType("bigint");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Code")
+                        .IsUnique();
+
                     b.HasIndex("UserId");
 
                     b.ToTable("Booking");
+                });
+
+            modelBuilder.Entity("Hotel.Api.Data.BookingGuest", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("BirthYear")
+                        .HasColumnType("int");
+
+                    b.Property<long>("BookingId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId");
+
+                    b.ToTable("BookingGuest");
                 });
 
             modelBuilder.Entity("Hotel.Api.Data.BookingItem", b =>
@@ -229,6 +325,11 @@ namespace Hotel.Api.Data.Migrations
                     b.Property<long>("RoomTierId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("RoomTierName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("BookingId");
@@ -236,6 +337,33 @@ namespace Hotel.Api.Data.Migrations
                     b.HasIndex("RoomTierId");
 
                     b.ToTable("BookingItem");
+                });
+
+            modelBuilder.Entity("Hotel.Api.Data.BookingNight", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("BookingId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<string>("SeasonName")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId");
+
+                    b.ToTable("BookingNight");
                 });
 
             modelBuilder.Entity("Hotel.Api.Data.CancellationFee", b =>
@@ -898,6 +1026,15 @@ namespace Hotel.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("Hotel.Api.Data.BookingGuest", b =>
+                {
+                    b.HasOne("Hotel.Api.Data.Booking", null)
+                        .WithMany("Guests")
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Hotel.Api.Data.BookingItem", b =>
                 {
                     b.HasOne("Hotel.Api.Data.Booking", "Booking")
@@ -913,6 +1050,15 @@ namespace Hotel.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Booking");
+                });
+
+            modelBuilder.Entity("Hotel.Api.Data.BookingNight", b =>
+                {
+                    b.HasOne("Hotel.Api.Data.Booking", null)
+                        .WithMany("Nights")
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Hotel.Api.Data.PriceSeasonTier", b =>
@@ -1021,7 +1167,11 @@ namespace Hotel.Api.Data.Migrations
 
             modelBuilder.Entity("Hotel.Api.Data.Booking", b =>
                 {
+                    b.Navigation("Guests");
+
                     b.Navigation("Items");
+
+                    b.Navigation("Nights");
                 });
 
             modelBuilder.Entity("Hotel.Api.Data.PriceSeason", b =>

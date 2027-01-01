@@ -47,7 +47,7 @@ public class AvailabilityService(HotelDbContext db)
             .Include(x => x.Booking)
             .Where(x => x.Booking!.StartDate < to && x.Booking.EndDate > from)
             .Where(x =>
-                x.Booking!.Status == BookingStatus.Confirmed ||
+                (x.Booking!.Status == BookingStatus.Confirmed && (x.Booking.HoldUntil == null || x.Booking.HoldUntil > now)) ||
                 x.Booking.Status == BookingStatus.CheckedIn ||
                 (x.Booking.Status == BookingStatus.PendingPayment && x.Booking.HoldUntil > now))
             .ToListAsync();

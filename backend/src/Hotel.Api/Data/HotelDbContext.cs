@@ -21,6 +21,8 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
     public DbSet<RoomConditionLog> RoomConditionLog => Set<RoomConditionLog>();
     public DbSet<Booking> Booking => Set<Booking>();
     public DbSet<BookingItem> BookingItem => Set<BookingItem>();
+    public DbSet<BookingNight> BookingNight => Set<BookingNight>();
+    public DbSet<BookingGuest> BookingGuest => Set<BookingGuest>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
 
@@ -189,12 +191,41 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
                 .HasConversion(v => v.ToDateTime(TimeOnly.MinValue), v => DateOnly.FromDateTime(v));
             b.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
             b.HasMany(x => x.Items).WithOne(x => x.Booking).HasForeignKey(x => x.BookingId);
+            b.Property(x => x.Code).HasMaxLength(20);
+            b.HasIndex(x => x.Code).IsUnique();
+            b.Property(x => x.ContactName).HasMaxLength(150);
+            b.Property(x => x.ContactPhone).HasMaxLength(20);
+            b.Property(x => x.ContactEmail).HasMaxLength(256);
+            b.Property(x => x.PaymentType).HasMaxLength(20);
+            b.Property(x => x.TaxName).HasMaxLength(100);
+            b.Property(x => x.TotalPrice).HasPrecision(18, 0);
+            b.Property(x => x.TaxAmount).HasPrecision(18, 0);
+            b.Property(x => x.AmountDueNow).HasPrecision(18, 0);
+            b.Property(x => x.CancellationRules).HasMaxLength(2000);
+            b.Property(x => x.LateCheckoutRules).HasMaxLength(2000);
+            b.HasMany(x => x.Nights).WithOne().HasForeignKey(x => x.BookingId);
+            b.HasMany(x => x.Guests).WithOne().HasForeignKey(x => x.BookingId);
         });
 
         modelBuilder.Entity<BookingItem>(b =>
         {
             b.HasOne<RoomTier>().WithMany().HasForeignKey(x => x.RoomTierId).OnDelete(DeleteBehavior.Restrict);
+            b.Property(x => x.RoomTierName).HasMaxLength(100);
         });
+        modelBuilder.Entity<BookingNight>(b =>
+        {
+            b.Property(x => x.Date).HasColumnType("date")
+                .HasConversion(v => v.ToDateTime(TimeOnly.MinValue), v => DateOnly.FromDateTime(v));
+            b.Property(x => x.Price).HasPrecision(18, 0);
+            b.Property(x => x.SeasonName).HasMaxLength(100);
+        });
+
+        modelBuilder.Entity<BookingGuest>(b =>
+        {
+            b.Property(x => x.FullName).HasMaxLength(150);
+            b.Property(x => x.Phone).HasMaxLength(20);
+        });
+
 
     }
 
