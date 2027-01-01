@@ -106,6 +106,7 @@ public class BookingController(HotelDbContext db, BookingService bookingService)
             .Include(x => x.Items)
             .Include(x => x.Nights)
             .Include(x => x.Guests)
+            .Include(x => x.Payments)
             .AsSplitQuery()
             .FirstOrDefaultAsync(x => x.Id == id && x.UserId == userId);
         if (booking == null)
@@ -211,6 +212,8 @@ public class BookingController(HotelDbContext db, BookingService bookingService)
         BookingItem item = booking.Items[0];
         string status = BookingService.GetCurrentStatus(booking);
 
+        decimal paidAmount = booking.Payments.Where(x => x.Status == PaymentStatus.Succeeded).Sum(x => x.Amount);
+
         int secondsLeft = 0;
         if (status == BookingStatus.PendingPayment)
         {
@@ -227,6 +230,7 @@ public class BookingController(HotelDbContext db, BookingService bookingService)
         {
             id = booking.Id,
             code = booking.Code,
+            checkInCode = booking.CheckInCode,
             status,
             paymentType = booking.PaymentType,
             holdUntil,
@@ -250,6 +254,8 @@ public class BookingController(HotelDbContext db, BookingService bookingService)
             taxAmount = booking.TaxAmount,
             amountDueNow = booking.AmountDueNow,
             amountDueLater = booking.TotalPrice - booking.AmountDueNow,
+            paidAmount,
+            remainingAmount = booking.TotalPrice - paidAmount,
             cancellationSteps = GetCancellationSteps(booking),
             createdAt = DateTime.SpecifyKind(booking.CreatedAt, DateTimeKind.Utc)
         };

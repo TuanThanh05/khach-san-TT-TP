@@ -1,5 +1,4 @@
 using System.Data;
-using System.Security.Cryptography;
 using System.Text.Json;
 using Hotel.Api.Data;
 using Microsoft.EntityFrameworkCore;
@@ -43,11 +42,11 @@ public class BookingService(
     StayRuleService stayRuleService,
     PriceService priceService,
     AvailabilityService availabilityService,
+    BookingEmailService bookingEmailService,
     AuditService auditService)
 {
     private const int AtHotelHoldHours = 4;
     private const int AtHotelMinimumHours = 2;
-    private const string CodeCharacters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     public async Task<BookingResult> CreateAsync(NewBooking request)
     {
@@ -106,7 +105,7 @@ public class BookingService(
         }
 
         Booking booking = new Booking();
-        booking.Code = CreateCode();
+        booking.Code = CodeGenerator.Create("TT", 8);
         booking.UserId = request.UserId;
         booking.ContactName = request.ContactName;
         booking.ContactPhone = request.ContactPhone;
@@ -128,6 +127,11 @@ public class BookingService(
         await db.SaveChangesAsync();
         await LogAsync("CreateBooking", booking);
         await transaction.CommitAsync();
+
+        if (booking.PaymentType == PaymentTypes.AtHotel)
+        {
+            await bookingEmailService.SendConfirmationAsync(booking, 0);
+        }
 
         BookingResult success = new BookingResult();
         success.Booking = booking;
@@ -264,6 +268,7 @@ public class BookingService(
 
             booking.Status = BookingStatus.Confirmed;
             booking.AmountDueNow = 0;
+            booking.CheckInCode = CodeGenerator.Create("", 10);
             booking.HoldUntil = deadline > minimumDeadline ? deadline : minimumDeadline;
             return;
         }
@@ -275,11 +280,6 @@ public class BookingService(
         {
             booking.AmountDueNow = BookingCalculator.GetDeposit(booking.TotalPrice, booking.DepositPercent);
         }
-    }
-
-    private static string CreateCode()
-    {
-        return "TT" + RandomNumberGenerator.GetString(CodeCharacters, 8);
     }
 
     private async Task LogAsync(string action, Booking booking)

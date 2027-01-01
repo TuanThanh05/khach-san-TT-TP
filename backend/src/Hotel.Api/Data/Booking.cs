@@ -4,6 +4,7 @@ public class Booking
 {
     public long Id { get; set; }
     public string Code { get; set; } = "";
+    public string? CheckInCode { get; set; }
     public long? UserId { get; set; }
 
     public string ContactName { get; set; } = "";
@@ -35,4 +36,5 @@ public class Booking
     public List<BookingItem> Items { get; set; } = new List<BookingItem>();
     public List<BookingNight> Nights { get; set; } = new List<BookingNight>();
     public List<BookingGuest> Guests { get; set; } = new List<BookingGuest>();
+    public List<Payment> Payments { get; set; } = new List<Payment>();
 }
