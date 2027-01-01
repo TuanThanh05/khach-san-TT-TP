@@ -208,14 +208,17 @@ public class BookingService(
     private async Task<Booking?> FindUnpaidBookingAsync(long userId, string paymentType)
     {
         DateTime now = DateTime.UtcNow;
-        string unpaidStatus = BookingStatus.PendingPayment;
         if (paymentType == PaymentTypes.AtHotel)
         {
-            unpaidStatus = BookingStatus.Confirmed;
+            return await db.Booking.FirstOrDefaultAsync(x =>
+                x.UserId == userId &&
+                x.PaymentType == PaymentTypes.AtHotel &&
+                x.Status == BookingStatus.Confirmed &&
+                x.HoldUntil > now);
         }
 
         return await db.Booking.FirstOrDefaultAsync(x =>
-            x.UserId == userId && x.Status == unpaidStatus && x.HoldUntil > now);
+            x.UserId == userId && x.Status == BookingStatus.PendingPayment && x.HoldUntil > now);
     }
 
     private static void AddRooms(Booking booking, RoomTier tier, int quantity, List<NightPrice> nightPrices)

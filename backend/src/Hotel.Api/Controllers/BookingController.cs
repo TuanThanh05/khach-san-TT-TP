@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using System.Text.Json;
 using Hotel.Api.Data;
 using Hotel.Api.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -57,9 +56,10 @@ public class CreateBookingRequest
 [ApiController]
 [Route("api/bookings")]
 [Authorize(Roles = "Customer")]
-public class BookingController(HotelDbContext db, BookingService bookingService) : ControllerBase
+public class BookingController(HotelDbContext db, BookingService bookingService, QrCodeService qrCodeService) : ControllerBase
 {
     private const int AdultAge = 18;
+    private const int PageSize = 10;
 
     [HttpPost]
     public async Task<IActionResult> Create(CreateBookingRequest request)
@@ -95,26 +95,41 @@ public class BookingController(HotelDbContext db, BookingService bookingService)
             return ToErrorResponse(result);
         }
 
-        return StatusCode(201, ToResponse(result.Booking!));
+        Booking booking = result.Booking!;
+        return StatusCode(201, BookingResponse.CreateDetail(booking, qrCodeService.CreateCheckInImage(booking)));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetAll([Range(1, 100000)] int page = 1)
+    {
+        long userId = GetUserId();
+        IQueryable<Booking> query = db.Booking.Where(x => x.UserId == userId);
+
+        int total = await query.CountAsync();
+        List<Booking> bookings = await query
+            .Include(x => x.Items)
+            .Include(x => x.Payments)
+            .AsSplitQuery()
+            .OrderByDescending(x => x.Id)
+            .Skip((page - 1) * PageSize)
+            .Take(PageSize)
+            .ToListAsync();
+
+        return Ok(new { total, page, pageSize = PageSize, items = bookings.Select(BookingResponse.CreateListItem) });
     }
 
     [HttpGet("{id}")]
     public async Task<IActionResult> GetById(long id)
     {
-        long userId = GetUserId();
-        Booking? booking = await db.Booking
-            .Include(x => x.Items)
-            .Include(x => x.Nights)
-            .Include(x => x.Guests)
-            .Include(x => x.Payments)
-            .AsSplitQuery()
-            .FirstOrDefaultAsync(x => x.Id == id && x.UserId == userId);
-        if (booking == null)
-        {
-            return NotFound(new { code = "BOOKING_NOT_FOUND" });
-        }
+        Booking? booking = await GetMyBookings().FirstOrDefaultAsync(x => x.Id == id);
+        return CreateDetailResponse(booking);
+    }
 
-        return Ok(ToResponse(booking));
+    [HttpGet("check-in/{code}")]
+    public async Task<IActionResult> GetByCheckInCode(string code)
+    {
+        Booking? booking = await GetMyBookings().FirstOrDefaultAsync(x => x.CheckInCode == code);
+        return CreateDetailResponse(booking);
     }
 
     [HttpPost("{id}/release")]
@@ -132,6 +147,28 @@ public class BookingController(HotelDbContext db, BookingService bookingService)
         }
 
         return NoContent();
+    }
+
+    private IQueryable<Booking> GetMyBookings()
+    {
+        long userId = GetUserId();
+        return db.Booking
+            .Include(x => x.Items)
+            .Include(x => x.Nights)
+            .Include(x => x.Guests)
+            .Include(x => x.Payments)
+            .AsSplitQuery()
+            .Where(x => x.UserId == userId);
+    }
+
+    private IActionResult CreateDetailResponse(Booking? booking)
+    {
+        if (booking == null)
+        {
+            return NotFound(new { code = "BOOKING_NOT_FOUND" });
+        }
+
+        return Ok(BookingResponse.CreateDetail(booking, qrCodeService.CreateCheckInImage(booking)));
     }
 
     private long GetUserId()
@@ -205,71 +242,5 @@ public class BookingController(HotelDbContext db, BookingService bookingService)
             default:
                 return BadRequest(new { code = result.Error });
         }
-    }
-
-    private static object ToResponse(Booking booking)
-    {
-        BookingItem item = booking.Items[0];
-        string status = BookingService.GetCurrentStatus(booking);
-
-        decimal paidAmount = booking.Payments.Where(x => x.Status == PaymentStatus.Succeeded).Sum(x => x.Amount);
-
-        int secondsLeft = 0;
-        if (status == BookingStatus.PendingPayment)
-        {
-            secondsLeft = (int)(booking.HoldUntil!.Value - DateTime.UtcNow).TotalSeconds;
-        }
-
-        DateTime? holdUntil = null;
-        if (booking.HoldUntil != null)
-        {
-            holdUntil = DateTime.SpecifyKind(booking.HoldUntil.Value, DateTimeKind.Utc);
-        }
-
-        return new
-        {
-            id = booking.Id,
-            code = booking.Code,
-            checkInCode = booking.CheckInCode,
-            status,
-            paymentType = booking.PaymentType,
-            holdUntil,
-            secondsLeft,
-            roomTierId = item.RoomTierId,
-            roomTierName = item.RoomTierName,
-            quantity = item.Quantity,
-            startDate = booking.StartDate,
-            endDate = booking.EndDate,
-            checkInHour = booking.CheckInHour,
-            checkOutHour = booking.CheckOutHour,
-            contactName = booking.ContactName,
-            contactPhone = booking.ContactPhone,
-            contactEmail = booking.ContactEmail,
-            isForOthers = booking.IsForOthers,
-            guests = booking.Guests.Select(x => new { fullName = x.FullName, birthYear = x.BirthYear, phone = x.Phone }),
-            nightPrices = booking.Nights.OrderBy(x => x.Date).Select(x => new { date = x.Date, price = x.Price, seasonName = x.SeasonName }),
-            totalPrice = booking.TotalPrice,
-            taxName = booking.TaxName,
-            taxPercent = booking.TaxPercent,
-            taxAmount = booking.TaxAmount,
-            amountDueNow = booking.AmountDueNow,
-            amountDueLater = booking.TotalPrice - booking.AmountDueNow,
-            paidAmount,
-            remainingAmount = booking.TotalPrice - paidAmount,
-            cancellationSteps = GetCancellationSteps(booking),
-            createdAt = DateTime.SpecifyKind(booking.CreatedAt, DateTimeKind.Utc)
-        };
-    }
-
-    private static List<CancellationStep> GetCancellationSteps(Booking booking)
-    {
-        if (booking.PaymentType == PaymentTypes.AtHotel)
-        {
-            return new List<CancellationStep>();
-        }
-
-        List<CancellationFee> fees = JsonSerializer.Deserialize<List<CancellationFee>>(booking.CancellationRules)!;
-        DateTime checkInTime = BookingCalculator.GetCheckInTime(booking.StartDate, booking.CheckInHour);
-        return BookingCalculator.GetCancellationSteps(fees, checkInTime, DateTime.UtcNow, booking.TotalPrice, booking.DepositPercent);
     }
 }

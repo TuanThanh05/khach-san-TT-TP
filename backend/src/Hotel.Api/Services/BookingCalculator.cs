@@ -46,6 +46,11 @@ public static class BookingCalculator
         return DateTime.SpecifyKind(vietnamTime.AddHours(-7), DateTimeKind.Utc);
     }
 
+    public static DateTime GetPaidCheckInDeadline(DateOnly startDate)
+    {
+        return GetCheckInTime(startDate.AddDays(1), 12);
+    }
+
     public static int GetCancellationPercent(List<CancellationFee> fees, DateTime checkInTime, DateTime now)
     {
         List<CancellationFee> sortedFees = fees.OrderByDescending(x => x.MinHours).ToList();

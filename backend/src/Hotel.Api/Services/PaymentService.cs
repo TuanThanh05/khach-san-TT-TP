@@ -120,7 +120,7 @@ public class PaymentService(
             {
                 payment.Status = PaymentStatus.Succeeded;
                 booking.Status = BookingStatus.Confirmed;
-                booking.HoldUntil = null;
+                booking.HoldUntil = BookingCalculator.GetPaidCheckInDeadline(booking.StartDate);
                 booking.CheckInCode = CodeGenerator.Create("", 10);
             }
             else

@@ -6,7 +6,7 @@ using Hotel.Api.Data;
 
 namespace Hotel.Api.Services;
 
-public class BookingEmailService(EmailService emailService, ILogger<BookingEmailService> logger)
+public class BookingEmailService(EmailService emailService, QrCodeService qrCodeService, ILogger<BookingEmailService> logger)
 {
     public async Task SendConfirmationAsync(Booking booking, decimal paidAmount)
     {
@@ -24,11 +24,13 @@ public class BookingEmailService(EmailService emailService, ILogger<BookingEmail
                 <tr><td>Đã trả</td><td>{FormatMoney(paidAmount)}</td></tr>
                 <tr><td>Còn lại</td><td>{FormatMoney(booking.TotalPrice - paidAmount)}</td></tr>
             </table>
+            <p><img src="cid:qr" alt="Mã QR nhận phòng" width="220"></p>
+            <p>Mã nhận phòng dùng được đến {FormatTime(booking.HoldUntil!.Value)}. Quét mã QR để xem lại đơn, bạn cần đăng nhập.</p>
             {CreatePolicyText(booking)}
             <p>Khi nhận phòng, bạn vui lòng đưa mã nhận phòng và giấy tờ tùy thân cho lễ tân. Không chia sẻ mã nhận phòng cho người lạ.</p>
             """;
 
-        await SendSafelyAsync(booking, "Xác nhận đặt phòng " + booking.Code, html);
+        await SendSafelyAsync(booking, "Xác nhận đặt phòng " + booking.Code, html, qrCodeService.CreateCheckInImage(booking));
     }
 
     public async Task SendRefundNeededAsync(Booking booking, decimal amount)
@@ -42,7 +44,7 @@ public class BookingEmailService(EmailService emailService, ILogger<BookingEmail
         await SendSafelyAsync(booking, "Khoản thanh toán cần hoàn lại " + booking.Code, html);
     }
 
-    private async Task SendSafelyAsync(Booking booking, string subject, string html)
+    private async Task SendSafelyAsync(Booking booking, string subject, string html, byte[]? qrImage = null)
     {
         if (string.IsNullOrEmpty(booking.ContactEmail))
         {
@@ -51,7 +53,7 @@ public class BookingEmailService(EmailService emailService, ILogger<BookingEmail
 
         try
         {
-            await emailService.SendAsync(booking.ContactEmail, subject, html);
+            await emailService.SendAsync(booking.ContactEmail, subject, html, qrImage);
         }
         catch (Exception exception)
         {
