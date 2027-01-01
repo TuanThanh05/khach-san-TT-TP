@@ -23,6 +23,7 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
     public DbSet<BookingItem> BookingItem => Set<BookingItem>();
     public DbSet<BookingNight> BookingNight => Set<BookingNight>();
     public DbSet<BookingGuest> BookingGuest => Set<BookingGuest>();
+    public DbSet<Payment> Payment => Set<Payment>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
 
@@ -205,6 +206,8 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
             b.Property(x => x.LateCheckoutRules).HasMaxLength(2000);
             b.HasMany(x => x.Nights).WithOne().HasForeignKey(x => x.BookingId);
             b.HasMany(x => x.Guests).WithOne().HasForeignKey(x => x.BookingId);
+            b.Property(x => x.CheckInCode).HasMaxLength(20);
+            b.HasMany(x => x.Payments).WithOne(x => x.Booking).HasForeignKey(x => x.BookingId);
         });
 
         modelBuilder.Entity<BookingItem>(b =>
@@ -226,7 +229,17 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
             b.Property(x => x.Phone).HasMaxLength(20);
         });
 
-
+        modelBuilder.Entity<Payment>(b =>
+        {
+            b.Property(x => x.Code).HasMaxLength(20);
+            b.HasIndex(x => x.Code).IsUnique();
+            b.Property(x => x.Method).HasMaxLength(20);
+            b.Property(x => x.Status).HasMaxLength(20);
+            b.Property(x => x.Amount).HasPrecision(18, 0);
+            b.Property(x => x.TransactionNo).HasMaxLength(50);
+            b.Property(x => x.BankCode).HasMaxLength(20);
+            b.Property(x => x.ResponseCode).HasMaxLength(10);
+        });
     }
 
 }

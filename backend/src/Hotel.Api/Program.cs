@@ -51,6 +51,9 @@ builder.Services.AddScoped<AvailabilityService>();
 builder.Services.AddScoped<RoomSearchService>();
 builder.Services.AddScoped<StayRuleService>();
 builder.Services.AddScoped<BookingService>();
+builder.Services.AddScoped<VnpayService>();
+builder.Services.AddScoped<BookingEmailService>();
+builder.Services.AddScoped<PaymentService>();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
     o.MapInboundClaims = false;
