@@ -44,6 +44,21 @@ public class UpdateStayTimeRequest
     public List<LateFeeRequest>? LateFees { get; set; }
 }
 
+public class CancellationFeeRequest
+{
+    [Required, Range(0, 720)]
+    public int? MinHours { get; set; }
+
+    [Required, Range(0, 100)]
+    public int? Percent { get; set; }
+}
+
+public class UpdateCancellationRequest
+{
+    [Required, MinLength(1), MaxLength(10)]
+    public List<CancellationFeeRequest>? Fees { get; set; }
+}
+
 [ApiController]
 [Route("api/policies")]
 [Authorize(Roles = "Manager")]
@@ -57,6 +72,8 @@ public class PolicyController(HotelDbContext db, SettingService settingService, 
     {
         ManagerSetting setting = await settingService.GetManagerAsync();
         List<LateCheckoutFee> lateFees = await db.LateCheckoutFee.OrderBy(x => x.FromHour).ToListAsync();
+        List<CancellationFee> cancellationFees = await db.CancellationFee.OrderByDescending(x => x.MinHours).ToListAsync();
+        Tax? tax = await db.Tax.FirstOrDefaultAsync(x => x.IsActive);
 
         return Ok(new
         {
@@ -64,7 +81,9 @@ public class PolicyController(HotelDbContext db, SettingService settingService, 
             checkInHour = setting.CheckInHour,
             checkOutHour = setting.CheckOutHour,
             maxAdvanceDays = setting.MaxAdvanceDays,
-            lateFees
+            lateFees,
+            cancellationFees,
+            tax
         });
     }
 
@@ -162,6 +181,64 @@ public class PolicyController(HotelDbContext db, SettingService settingService, 
         await transaction.CommitAsync();
 
         return NoContent();
+    }
+
+    [HttpPut("cancellation")]
+    public async Task<IActionResult> UpdateCancellation(UpdateCancellationRequest request)
+    {
+        List<CancellationFeeRequest> newFees = request.Fees!.OrderByDescending(x => x.MinHours).ToList();
+        string? error = CheckCancellationFees(newFees);
+        if (error != null)
+        {
+            return BadRequest(new { code = error });
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        await settingService.LockManagerAsync();
+
+        List<CancellationFee> oldFees = await db.CancellationFee.OrderByDescending(x => x.MinHours).ToListAsync();
+        string oldValues = JsonSerializer.Serialize(oldFees);
+
+        db.CancellationFee.RemoveRange(oldFees);
+        foreach (CancellationFeeRequest item in newFees)
+        {
+            CancellationFee fee = new CancellationFee();
+            fee.MinHours = item.MinHours!.Value;
+            fee.Percent = item.Percent!.Value;
+            db.CancellationFee.Add(fee);
+        }
+
+        await db.SaveChangesAsync();
+        await Log("UpdateCancellationFee", oldValues, JsonSerializer.Serialize(newFees));
+        await transaction.CommitAsync();
+
+        return NoContent();
+    }
+
+    private static string? CheckCancellationFees(List<CancellationFeeRequest> fees)
+    {
+        for (int i = 1; i < fees.Count; i++)
+        {
+            CancellationFeeRequest earlier = fees[i - 1];
+            CancellationFeeRequest later = fees[i];
+
+            if (later.MinHours == earlier.MinHours)
+            {
+                return "DUPLICATE_MIN_HOURS";
+            }
+
+            if (later.Percent <= earlier.Percent)
+            {
+                return "FEE_PERCENT_NOT_INCREASING";
+            }
+        }
+
+        if (fees[fees.Count - 1].MinHours != 0)
+        {
+            return "FEE_MUST_START_AT_0";
+        }
+
+        return null;
     }
 
     private static string? CheckLateFees(List<LateFeeRequest> fees, int checkOutHour)

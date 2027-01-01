@@ -16,6 +16,8 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
     public DbSet<ManagerSetting> ManagerSetting => Set<ManagerSetting>();
     public DbSet<LateCheckoutFee> LateCheckoutFee => Set<LateCheckoutFee>();
     public DbSet<PriceSeason> PriceSeason => Set<PriceSeason>();
+    public DbSet<CancellationFee> CancellationFee => Set<CancellationFee>();
+    public DbSet<Tax> Tax => Set<Tax>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
 
@@ -150,7 +152,20 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
         modelBuilder.Entity<LateCheckoutFee>().HasData(
             new LateCheckoutFee { Id = 1, FromHour = 12, ToHour = 15, Percent = 30 },
             new LateCheckoutFee { Id = 2, FromHour = 15, ToHour = 18, Percent = 50 },
-            new LateCheckoutFee { Id = 3, FromHour = 18, ToHour = 24, Percent = 100 });
+            new LateCheckoutFee { Id = 3, FromHour = 18, ToHour = 24, Percent = 100 }
+        );
+
+        modelBuilder.Entity<CancellationFee>().HasData(
+            new CancellationFee { Id = 1, MinHours = 48, Percent = 0 },
+            new CancellationFee { Id = 2, MinHours = 24, Percent = 50 },
+            new CancellationFee { Id = 3, MinHours = 0, Percent = 100 });
+
+        modelBuilder.Entity<Tax>(b =>
+        {
+            b.Property(x => x.Name).HasMaxLength(100);
+            b.HasIndex(x => x.Name).IsUnique();
+            b.HasData(new Tax { Id = 1, Name = "VAT", Percent = 10, IsActive = true });
+        });
     }
 
 }

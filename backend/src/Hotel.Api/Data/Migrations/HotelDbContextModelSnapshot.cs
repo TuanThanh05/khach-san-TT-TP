@@ -181,6 +181,43 @@ namespace Hotel.Api.Data.Migrations
                     b.ToTable("AuditLog");
                 });
 
+            modelBuilder.Entity("Hotel.Api.Data.CancellationFee", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<int>("MinHours")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Percent")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("CancellationFee");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            MinHours = 48,
+                            Percent = 0
+                        },
+                        new
+                        {
+                            Id = 2,
+                            MinHours = 24,
+                            Percent = 50
+                        },
+                        new
+                        {
+                            Id = 3,
+                            MinHours = 0,
+                            Percent = 100
+                        });
+                });
+
             modelBuilder.Entity("Hotel.Api.Data.LateCheckoutFee", b =>
                 {
                     b.Property<int>("Id")
@@ -536,6 +573,40 @@ namespace Hotel.Api.Data.Migrations
                             IsVnpayEnabled = true,
                             MaxNights = 30,
                             MaxRooms = 5
+                        });
+                });
+
+            modelBuilder.Entity("Hotel.Api.Data.Tax", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<int>("Percent")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Tax");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            IsActive = true,
+                            Name = "VAT",
+                            Percent = 10
                         });
                 });
 
