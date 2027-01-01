@@ -268,6 +268,58 @@ namespace Hotel.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Hotel.Api.Data.PriceSeason", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("IsIncrease")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<DateTime>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("PriceSeason");
+                });
+
+            modelBuilder.Entity("Hotel.Api.Data.PriceSeasonTier", b =>
+                {
+                    b.Property<long>("PriceSeasonId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("RoomTierId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("PriceSeasonId", "RoomTierId");
+
+                    b.HasIndex("RoomTierId");
+
+                    b.ToTable("PriceSeasonTier");
+                });
+
             modelBuilder.Entity("Hotel.Api.Data.RefreshToken", b =>
                 {
                     b.Property<long>("Id")
@@ -654,6 +706,21 @@ namespace Hotel.Api.Data.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("Hotel.Api.Data.PriceSeasonTier", b =>
+                {
+                    b.HasOne("Hotel.Api.Data.PriceSeason", null)
+                        .WithMany("Tiers")
+                        .HasForeignKey("PriceSeasonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Hotel.Api.Data.RoomTier", null)
+                        .WithMany()
+                        .HasForeignKey("RoomTierId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Hotel.Api.Data.RefreshToken", b =>
                 {
                     b.HasOne("Hotel.Api.Data.AppUser", null)
@@ -732,6 +799,11 @@ namespace Hotel.Api.Data.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Hotel.Api.Data.PriceSeason", b =>
+                {
+                    b.Navigation("Tiers");
                 });
 
             modelBuilder.Entity("Hotel.Api.Data.RoomTier", b =>

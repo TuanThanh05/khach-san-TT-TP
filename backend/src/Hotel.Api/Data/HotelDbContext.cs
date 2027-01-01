@@ -15,6 +15,7 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
     public DbSet<Room> Room => Set<Room>();
     public DbSet<ManagerSetting> ManagerSetting => Set<ManagerSetting>();
     public DbSet<LateCheckoutFee> LateCheckoutFee => Set<LateCheckoutFee>();
+    public DbSet<PriceSeason> PriceSeason => Set<PriceSeason>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
 
@@ -126,6 +127,24 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
                 CheckOutHour = 12,
                 MaxAdvanceDays = 90
             });
+        });
+
+        modelBuilder.Entity<PriceSeason>(b =>
+        {
+            b.Property(x => x.Name).HasMaxLength(100);
+            b.HasIndex(x => x.Name).IsUnique();
+            b.Property(x => x.Unit).HasMaxLength(10);
+            b.Property(x => x.Value).HasPrecision(18, 0);
+            b.Property(x => x.StartDate).HasColumnType("date")
+                .HasConversion(v => v.ToDateTime(TimeOnly.MinValue), v => DateOnly.FromDateTime(v));
+            b.Property(x => x.EndDate).HasColumnType("date")
+                .HasConversion(v => v.ToDateTime(TimeOnly.MinValue), v => DateOnly.FromDateTime(v));
+            b.HasMany(x => x.Tiers).WithOne().HasForeignKey(x => x.PriceSeasonId);
+        });
+        modelBuilder.Entity<PriceSeasonTier>(b =>
+        {
+            b.HasKey(x => new { x.PriceSeasonId, x.RoomTierId });
+            b.HasOne<RoomTier>().WithMany().HasForeignKey(x => x.RoomTierId);
         });
 
         modelBuilder.Entity<LateCheckoutFee>().HasData(

@@ -46,6 +46,7 @@ builder.Services.AddScoped<AdminSeeder>();
 builder.Services.AddScoped<AccountRuleService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<AuditService>();
+builder.Services.AddScoped<PriceService>();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
     o.MapInboundClaims = false;

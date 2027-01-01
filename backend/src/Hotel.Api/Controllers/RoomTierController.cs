@@ -57,7 +57,7 @@ public class UpdateStatusRequest
 
 [ApiController]
 [Route("api/room-tiers")]
-public class RoomTiersController(HotelDbContext db, AuditService auditService) : ControllerBase
+public class RoomTiersController(HotelDbContext db, AuditService auditService, PriceService priceService, SettingService settingService) : ControllerBase
 {
     [AllowAnonymous]
     [HttpGet]
@@ -86,6 +86,25 @@ public class RoomTiersController(HotelDbContext db, AuditService auditService) :
         }
 
         return Ok(tier);
+    }
+
+    [AllowAnonymous]
+    [HttpGet("{id}/prices")]
+    public async Task<IActionResult> GetPrices(long id, [Required] DateOnly? from, [Required] DateOnly? to)
+    {
+        int nights = to!.Value.DayNumber - from!.Value.DayNumber;
+        if (nights < 1 || nights > 62)
+        {
+            return BadRequest(new { code = "INVALID_DATES" });
+        }
+
+        RoomTier? tier = await db.RoomTier.FirstOrDefaultAsync(x => x.Id == id && x.IsActive);
+        if (tier == null)
+        {
+            return NotFound(new { code = "ROOM_TIER_NOT_FOUND" });
+        }
+
+        return Ok(await priceService.GetNightPricesAsync(tier, from.Value, to.Value));
     }
 
     [Authorize(Roles = "Manager")]
@@ -197,10 +216,26 @@ public class RoomTiersController(HotelDbContext db, AuditService auditService) :
             return BadRequest(new { code = "INVALID_PRICE" });
         }
 
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        await settingService.LockManagerAsync();
+
         RoomTier? tier = await db.RoomTier.FirstOrDefaultAsync(x => x.Id == id);
         if (tier == null)
         {
             return NotFound(new { code = "ROOM_TIER_NOT_FOUND" });
+        }
+
+        DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+        decimal lowestPrice = Math.Min(request.BasePrice, request.WeekendPrice);
+        PriceSeason? badSeason = await db.PriceSeason.FirstOrDefaultAsync(x =>
+            x.EndDate >= today &&
+            x.IsIncrease == false &&
+            x.Unit == "Amount" &&
+            x.Value > lowestPrice * 90 / 100 &&
+            x.Tiers.Any(t => t.RoomTierId == id));
+        if (badSeason != null)
+        {
+            return Conflict(new { code = "PRICE_TOO_LOW_FOR_SEASON", seasonName = badSeason.Name });
         }
 
         string oldValues = JsonSerializer.Serialize(new { tier.Name, tier.BasePrice, tier.WeekendPrice });
@@ -208,7 +243,6 @@ public class RoomTiersController(HotelDbContext db, AuditService auditService) :
         tier.WeekendPrice = request.WeekendPrice;
         string newValues = JsonSerializer.Serialize(new { tier.Name, tier.BasePrice, tier.WeekendPrice });
 
-        await using var transaction = await db.Database.BeginTransactionAsync();
         await db.SaveChangesAsync();
         await Log("Pricing", "UpdateRoomTierPrice", id, oldValues, newValues);
         await transaction.CommitAsync();
