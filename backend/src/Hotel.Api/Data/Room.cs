@@ -8,5 +8,6 @@ public class Room
     public string RoomNumber { get; set; } = "";
     public int Floor { get; set; }
     public string CleaningStatus { get; set; } = "Clean";
+    public string Condition { get; set; } = "Normal";
     public bool IsActive { get; set; } = true;
 }

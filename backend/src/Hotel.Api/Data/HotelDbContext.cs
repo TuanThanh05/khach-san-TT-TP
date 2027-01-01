@@ -18,6 +18,7 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
     public DbSet<PriceSeason> PriceSeason => Set<PriceSeason>();
     public DbSet<CancellationFee> CancellationFee => Set<CancellationFee>();
     public DbSet<Tax> Tax => Set<Tax>();
+    public DbSet<RoomConditionLog> RoomConditionLog => Set<RoomConditionLog>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
 
@@ -114,6 +115,7 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
             b.Property(x => x.CleaningStatus).HasMaxLength(20);
             b.HasIndex(x => x.RoomNumber).IsUnique();
             b.HasOne(x => x.RoomTier).WithMany().HasForeignKey(x => x.RoomTierId).OnDelete(DeleteBehavior.Restrict);
+            b.Property(x => x.Condition).HasMaxLength(20).HasDefaultValue("Normal");
         });
         modelBuilder.Entity<ManagerSetting>(b =>
         {
@@ -166,6 +168,16 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
             b.HasIndex(x => x.Name).IsUnique();
             b.HasData(new Tax { Id = 1, Name = "VAT", Percent = 10, IsActive = true });
         });
+        modelBuilder.Entity<RoomConditionLog>(b =>
+        {
+            b.Property(x => x.Action).HasMaxLength(30);
+            b.Property(x => x.Reason).HasMaxLength(500);
+            b.Property(x => x.OldCondition).HasMaxLength(20);
+            b.Property(x => x.NewCondition).HasMaxLength(20);
+            b.Property(x => x.UserName).HasMaxLength(256);
+            b.HasOne<Room>().WithMany().HasForeignKey(x => x.RoomId);
+        });
+
     }
 
 }

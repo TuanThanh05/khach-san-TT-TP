@@ -406,6 +406,13 @@ namespace Hotel.Api.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
 
+                    b.Property<string>("Condition")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("Normal");
+
                     b.Property<int>("Floor")
                         .HasColumnType("int");
 
@@ -428,6 +435,55 @@ namespace Hotel.Api.Data.Migrations
                     b.HasIndex("RoomTierId");
 
                     b.ToTable("Room");
+                });
+
+            modelBuilder.Entity("Hotel.Api.Data.RoomConditionLog", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("IsFromHousekeeper")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("NewCondition")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("OldCondition")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<long>("RoomId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("UserName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoomId");
+
+                    b.ToTable("RoomConditionLog");
                 });
 
             modelBuilder.Entity("Hotel.Api.Data.RoomTier", b =>
@@ -810,6 +866,15 @@ namespace Hotel.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("RoomTier");
+                });
+
+            modelBuilder.Entity("Hotel.Api.Data.RoomConditionLog", b =>
+                {
+                    b.HasOne("Hotel.Api.Data.Room", null)
+                        .WithMany()
+                        .HasForeignKey("RoomId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Hotel.Api.Data.RoomTierImage", b =>

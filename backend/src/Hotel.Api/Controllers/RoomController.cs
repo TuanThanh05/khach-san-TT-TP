@@ -26,7 +26,7 @@ public class UpdateRoomStatusRequest
 
 [ApiController]
 [Route("api/rooms")]
-[Authorize(Roles = "Manager")]
+[Authorize(Roles = "Manager,Housekeeper")]
 public class RoomController(HotelDbContext db, SettingService settingService, AuditService auditService) : ControllerBase
 {
     [HttpGet]
@@ -49,6 +49,7 @@ public class RoomController(HotelDbContext db, SettingService settingService, Au
                 roomTierId = x.RoomTierId,
                 roomTierName = x.RoomTier!.Name,
                 cleaningStatus = x.CleaningStatus,
+                condition = x.Condition,
                 isActive = x.IsActive
             })
             .ToListAsync();
@@ -56,6 +57,7 @@ public class RoomController(HotelDbContext db, SettingService settingService, Au
         return Ok(rooms);
     }
 
+    [Authorize(Roles = "Manager")]
     [HttpPost("assign")]
     public async Task<IActionResult> Assign(AssignRoomsRequest request)
     {
@@ -142,6 +144,7 @@ public class RoomController(HotelDbContext db, SettingService settingService, Au
         return Ok(new { created, moved, unchanged });
     }
 
+    [Authorize(Roles = "Manager")]
     [HttpPut("{id}/status")]
     public async Task<IActionResult> UpdateStatus(long id, UpdateRoomStatusRequest request)
     {
