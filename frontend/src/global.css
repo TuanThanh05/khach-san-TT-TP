@@ -759,3 +759,17 @@ body:has(.customer-dialog[open]) { overflow: hidden; }
   .admin-stats strong { font-size: 22px; margin: 0; }
   .admin-stats a + a { border: none; border-top: 1px solid var(--border); }
 }
+
+/* Nhân viên */
+.staff-stats { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--border); margin: 24px 0; }
+.staff-stats > div { padding: 15px 20px; background: white; }
+.staff-stats strong { margin-top: 4px; font-size: 28px; }
+.admin .staff-table { min-width: 780px; }
+.staff-table .customer-row td:nth-child(3) { max-width: 300px; overflow-wrap: anywhere; }
+.staff-actions button:first-child { margin-right: auto; }
+.staff-dialog select { width: 100%; display: block; margin-top: 7px; font-weight: 400; }
+.staff-dialog small { display: block; text-align: right; color: #666; }
+.staff-dialog .dialog-user { overflow-wrap: anywhere; }
+.staff-dialog .dialog-user span { color: #666; }
+.staff-dialog p { margin: 14px 0; }
+.staff-dialog .auth-error { color: var(--ink); }

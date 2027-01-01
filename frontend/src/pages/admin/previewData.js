@@ -11,22 +11,30 @@ export function normalize(value) {
 }
 
 export const customers = names.map((name, index) => {
-  const username = normalize(name).replaceAll(' ', '')
+  const userName = normalize(name).replaceAll(' ', '')
   return {
     id: 101 + index,
-    name, username,
-    email: username + '@example.com',
+    name, userName,
+    email: userName + '@example.com',
     phone: '09•• ••• ' + (310 + index),
-    created: String(28 - index).padStart(2, '0') + '/12/2026',
-    verified: index !== 4,
+    createdAt: String(28 - index).padStart(2, '0') + '/12/2026',
     reason: [2, 7, 15].includes(index) ? 'Tạm khóa theo yêu cầu của khách hàng.' : '',
   }
 })
 
 export const staff = [
-  ['Trần Minh Anh', 'Quản trị viên'], ['Bùi Đức Long', 'Quản lý'],
-  ['Ngô Thanh Hà', 'Lễ tân'], ['Đinh Tú Anh', 'Lễ tân'], ['Trần Ngọc Lan', 'Buồng phòng'],
-]
+  'Trần Minh Anh', 'Bùi Đức Long', 'Ngô Thanh Hà', 'Đinh Tú Anh', 'Trần Ngọc Lan',
+  'Trần Nam Khánh', 'Lê Bảo Trân', 'Vũ Thị Hà', 'Bùi Hải Vân', 'Đỗ Ánh Dương',
+  'Lê Thu Thảo', 'Phan Văn Linh', 'Tạ Ngọc Châu',
+].map((fullName, index) => ({
+  id: index + 1, fullName,
+  email: normalize(fullName).replaceAll(' ', '') + '@example.com',
+  phone: '09000000' + String(index + 1).padStart(2, '0'),
+  role: ['Admin', 'Manager', 'Receptionist', 'Receptionist', 'Housekeeper',
+    'Receptionist', 'Receptionist', 'Receptionist'][index] ?? 'Housekeeper',
+  isLocked: index === 4,
+  lockReason: index === 4 ? 'Tạm khóa trong thời gian nhân viên nghỉ dài hạn.' : null,
+}))
 
 export const logs = [
   ['Quản trị viên', 'Thêm nhân viên', 'Thành công', '15:30'],

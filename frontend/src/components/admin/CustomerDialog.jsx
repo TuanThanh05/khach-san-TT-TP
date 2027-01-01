@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { motion } from 'motion/react'
 import Icon from './Icon.jsx'
 
-const labels = { lock: 'Khóa tài khoản', unlock: 'Mở khóa tài khoản', delete: 'Xóa tài khoản' }
+const labels = { lock: 'Khóa tài khoản', unlock: 'Mở khóa tài khoản' }
 
 export default function CustomerDialog({ customer, action, cancel, confirm }) {
   const ref = useRef(null)

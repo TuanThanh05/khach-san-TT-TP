@@ -39,9 +39,6 @@ public class UpdateSettingRequest
     [Range(1, 20)]
     public int MaxRooms { get; set; }
 
-    [Range(30, 730)]
-    public int MaxAdvanceDays { get; set; }
-
     [Required]
     public bool? IsVnpayEnabled { get; set; }
 
@@ -100,7 +97,6 @@ public class SettingController(HotelDbContext db, SettingService settingService,
         setting.HoldMinutes = request.HoldMinutes;
         setting.MaxNights = request.MaxNights;
         setting.MaxRooms = request.MaxRooms;
-        setting.MaxAdvanceDays = request.MaxAdvanceDays;
         setting.IsVnpayEnabled = request.IsVnpayEnabled!.Value;
         setting.EmailSenderName = request.EmailSenderName.Trim();
         setting.CheckoutReminderHours = request.CheckoutReminderHours;

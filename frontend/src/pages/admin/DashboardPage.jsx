@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import Icon from '../../components/admin/Icon.jsx'
-import { staff } from './previewData.js'
 
 export function DataTable({ columns, rows }) {
   return (
@@ -19,11 +18,11 @@ export function LogTable({ rows }) {
   return <DataTable columns={['Người thực hiện', 'Hành động', 'Kết quả', 'Thời gian']} rows={rows} />
 }
 
-export default function DashboardPage({ base, customers, logs }) {
+export default function DashboardPage({ base, customers, logs, staff }) {
   const [updated, setUpdated] = useState('')
   const stats = [
     ['Khách hàng', customers.length, 'customers'],
-    ['Nhân viên', staff.length, 'staff'],
+    ['Nhân viên', staff.filter(row => row.role !== 'Admin').length, 'staff'],
     ['Khách đã khóa', customers.filter(c => c.reason).length, 'customers'],
   ]
   return (

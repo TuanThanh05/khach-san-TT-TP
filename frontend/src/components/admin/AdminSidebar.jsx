@@ -1,9 +1,7 @@
 import Brand from '../Brand.jsx'
 import Icon from './Icon.jsx'
-import { sections } from "../../pages/admin/sections.js"
 
-
-export default function AdminSidebar({ base, current, collapsed, toggle, exit }) {
+export default function AdminSidebar({ base, current, collapsed, toggle, exit, exitLabel, sections }) {
   const toggleLabel = collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'
   return (
     <aside className="admin-sidebar">
@@ -28,8 +26,8 @@ export default function AdminSidebar({ base, current, collapsed, toggle, exit })
         <a href="#/" aria-label="Về trang chủ" title="Về trang chủ">
           <Icon name="back" /><span>Về trang chủ</span>
         </a>
-        <button onClick={exit} aria-label="Thoát bản thử" title="Thoát bản thử">
-          <Icon name="exit" /><span>Thoát bản thử</span>
+        <button onClick={exit} aria-label={exitLabel} title={exitLabel}>
+          <Icon name="exit" /><span>{exitLabel}</span>
         </button>
       </div>
     </aside>

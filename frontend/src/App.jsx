@@ -6,7 +6,7 @@ import HomePage from './pages/HomePage.jsx'
 import RoomTiers from './components/RoomTiers.jsx'
 import { getProfile, postAuth } from './services/auth.js'
 
-const AdminPreview = import.meta.env.DEV ? lazy(() => import('./layout/AdminLayout.jsx')) : null
+const AdminLayout = lazy(() => import('./layout/AdminLayout.jsx'))
 
 const authRoutes = {
   '#/dang-nhap': 'login',
@@ -28,7 +28,8 @@ function readRoute() {
 
 function App() {
   const [{ page, link }, setRoute] = useState(readRoute)
-  const [user, setUser] = useState(null)
+  const [session, setSession] = useState(null)
+  const user = session?.profile
   const [logoutError, setLogoutError] = useState(false)
 
   useEffect(() => {
@@ -50,7 +51,7 @@ function App() {
       try {
         const { accessToken } = await postAuth('refresh')
         const profile = await getProfile(accessToken)
-        if (active) setUser(profile)
+        if (active) setSession({ profile, accessToken })
       } catch {
         if (active) sessionStorage.removeItem('tt-session')
       }
@@ -61,7 +62,7 @@ function App() {
   async function login(accessToken) {
     const profile = await getProfile(accessToken)
     sessionStorage.setItem('tt-session', '1')
-    setUser(profile)
+    setSession({ profile, accessToken })
     window.location.hash = '#/'
   }
 
@@ -69,7 +70,7 @@ function App() {
     try {
       await postAuth('logout')
       sessionStorage.removeItem('tt-session')
-      setUser(null)
+      setSession(null)
       setLogoutError(false)
       window.location.hash = '#/'
     } catch {
@@ -78,10 +79,13 @@ function App() {
   }
 
   const base = page.split('/').slice(0, 2).join('/')
-  if (AdminPreview && (base === '#/admin-demo' || (base === '#/quan-ly' && user?.roles?.includes('Admin')))) {
+  const demo = import.meta.env.DEV && base === '#/admin-demo'
+  const canManage = user?.roles?.some(role => ['Admin', 'Manager'].includes(role))
+  if (demo || (base === '#/quan-ly' && canManage)) {
     return (
       <Suspense fallback={<p className="page-preview">Đang tải trang quản trị…</p>}>
-        <AdminPreview page={page} base={base} />
+        {!demo && logoutError && <p role="alert">Chưa thể đăng xuất. Vui lòng thử lại.</p>}
+        <AdminLayout key={base} page={page} base={base} session={demo ? null : session} onLogout={logout} />
       </Suspense>
     )
   }

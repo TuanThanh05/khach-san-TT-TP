@@ -14,6 +14,7 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
     public DbSet<RoomTierImage> RoomTierImage => Set<RoomTierImage>();
     public DbSet<Room> Room => Set<Room>();
     public DbSet<ManagerSetting> ManagerSetting => Set<ManagerSetting>();
+    public DbSet<LateCheckoutFee> LateCheckoutFee => Set<LateCheckoutFee>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
 
@@ -120,9 +121,18 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
                 Id = 1,
                 TotalRooms = 250,
                 AutoStartMaintenance = true,
-                AutoEndMaintenance = false
+                AutoEndMaintenance = false,
+                DepositPercent = 30,
+                CheckInHour = 14,
+                CheckOutHour = 12,
+                MaxAdvanceDays = 90
             });
         });
+
+        modelBuilder.Entity<LateCheckoutFee>().HasData(
+            new LateCheckoutFee { Id = 1, FromHour = 12, ToHour = 15, Percent = 30 },
+            new LateCheckoutFee { Id = 2, FromHour = 15, ToHour = 18, Percent = 50 },
+            new LateCheckoutFee { Id = 3, FromHour = 18, ToHour = 24, Percent = 100 });
     }
 
 }

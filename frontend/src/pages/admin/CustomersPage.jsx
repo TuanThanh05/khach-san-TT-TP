@@ -9,10 +9,9 @@ const pageSize = 10
 function CustomerRow({ person, expanded, toggle, choose }) {
   const status = person.reason ? 'Đã khóa' : 'Hoạt động'
   const fields = [
-    ['Họ và tên', person.name], ['Tên đăng nhập', person.username],
+    ['Họ và tên', person.name], ['Tên đăng nhập', person.userName],
     ['Email', person.email], ['Số điện thoại', person.phone],
-    ['Xác thực email', person.verified ? 'Đã xác thực' : 'Chưa xác thực'], ['Vai trò', 'Khách hàng'],
-    ['Ngày tạo tài khoản', person.created], ['Trạng thái', status],
+    ['Ngày tạo tài khoản', person.createdAt], ['Trạng thái', status],
   ]
   return (
     <tbody className={expanded ? 'expanded' : ''}>
@@ -38,10 +37,9 @@ function CustomerRow({ person, expanded, toggle, choose }) {
                     {person.reason && <div className="lock-reason"><dt>Lý do khóa</dt><dd>{person.reason}</dd></div>}
                   </dl>
                   <div className="admin-actions">
-                    <button onClick={() => choose(person.reason ? 'unlock' : 'lock')}>
+                    <button className="solid" onClick={() => choose(person.reason ? 'unlock' : 'lock')}>
                       {person.reason ? 'Mở khóa tài khoản' : 'Khóa tài khoản'}
                     </button>
-                    <button className="solid" onClick={() => choose('delete')}>Xóa tài khoản</button>
                   </div>
                 </div>
               </motion.div>
@@ -63,7 +61,7 @@ export default function CustomersPage({ customers, change }) {
   const search = useRef(null)
   const term = normalize(query.trim())
   const results = customers.filter(person => {
-    const match = normalize([person.name, person.email, person.username, person.id].join(' ')).includes(term)
+    const match = normalize([person.name, person.email, person.userName, person.id].join(' ')).includes(term)
     return match && (filter === 'all' || Boolean(person.reason) === (filter === 'locked'))
   })
   const pages = Math.max(1, Math.ceil(results.length / pageSize))
@@ -87,7 +85,7 @@ export default function CustomersPage({ customers, change }) {
     const text = change(person, action, reason)
     setDialog(null)
     setNotice(text)
-    if (action === 'delete' || filter !== 'all') setSelected(null)
+    if (filter !== 'all') setSelected(null)
   }
 
   return (
