@@ -76,6 +76,7 @@ public class StaffController(
                 item.Phone = user.PhoneNumber;
                 item.Role = role;
                 item.IsLocked = user.LockReason != null;
+                item.LockReason = user.LockReason;
                 staff.Add(item);
             }
         }

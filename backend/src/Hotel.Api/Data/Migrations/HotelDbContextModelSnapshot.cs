@@ -32,6 +32,11 @@ namespace Hotel.Api.Data.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("longtext");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime(6)")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP(6)");
+
                     b.Property<string>("Email")
                         .HasMaxLength(256)
                         .HasColumnType("varchar(256)");
@@ -176,6 +181,49 @@ namespace Hotel.Api.Data.Migrations
                     b.ToTable("AuditLog");
                 });
 
+            modelBuilder.Entity("Hotel.Api.Data.LateCheckoutFee", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<int>("FromHour")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Percent")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ToHour")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("LateCheckoutFee");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            FromHour = 12,
+                            Percent = 30,
+                            ToHour = 15
+                        },
+                        new
+                        {
+                            Id = 2,
+                            FromHour = 15,
+                            Percent = 50,
+                            ToHour = 18
+                        },
+                        new
+                        {
+                            Id = 3,
+                            FromHour = 18,
+                            Percent = 100,
+                            ToHour = 24
+                        });
+                });
+
             modelBuilder.Entity("Hotel.Api.Data.ManagerSetting", b =>
                 {
                     b.Property<int>("Id")
@@ -186,6 +234,18 @@ namespace Hotel.Api.Data.Migrations
 
                     b.Property<bool>("AutoStartMaintenance")
                         .HasColumnType("tinyint(1)");
+
+                    b.Property<int>("CheckInHour")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CheckOutHour")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DepositPercent")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MaxAdvanceDays")
+                        .HasColumnType("int");
 
                     b.Property<int>("TotalRooms")
                         .HasColumnType("int");
@@ -200,6 +260,10 @@ namespace Hotel.Api.Data.Migrations
                             Id = 1,
                             AutoEndMaintenance = false,
                             AutoStartMaintenance = true,
+                            CheckInHour = 14,
+                            CheckOutHour = 12,
+                            DepositPercent = 30,
+                            MaxAdvanceDays = 90,
                             TotalRooms = 250
                         });
                 });
@@ -390,9 +454,6 @@ namespace Hotel.Api.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");
 
-                    b.Property<int>("MaxAdvanceDays")
-                        .HasColumnType("int");
-
                     b.Property<int>("MaxNights")
                         .HasColumnType("int");
 
@@ -421,7 +482,6 @@ namespace Hotel.Api.Data.Migrations
                             HotelName = "Khách sạn TT TP",
                             IsBookingOpen = true,
                             IsVnpayEnabled = true,
-                            MaxAdvanceDays = 365,
                             MaxNights = 30,
                             MaxRooms = 5
                         });

@@ -76,7 +76,6 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
                 HoldMinutes = 15,
                 MaxNights = 30,
                 MaxRooms = 5,
-                MaxAdvanceDays = 365,
                 IsVnpayEnabled = true,
                 EmailSenderName = "Khách sạn TT TP",
                 CheckoutReminderHours = 2
