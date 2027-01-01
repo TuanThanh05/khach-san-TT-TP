@@ -6,6 +6,7 @@ using Hotel.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using System.Text.Json.Serialization;
 
 namespace Hotel.Api.Controllers;
 
@@ -38,6 +39,8 @@ public class StaffResponse
     public string? Phone { get; set; }
     public string Role { get; set; } = "";
     public bool IsLocked { get; set; }
+    [JsonIgnore(Condition =JsonIgnoreCondition.WhenWritingNull)]
+    public string? LockReason {get; set;}
 }
 
 [ApiController]
