@@ -209,19 +209,8 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
     [HttpPost("google")]
     public async Task<IActionResult> GoogleLogin(GoogleLoginRequest request)
     {
-        GoogleJsonWebSignature.Payload payload;
-        try
-        {
-            var settings = new GoogleJsonWebSignature.ValidationSettings();
-            settings.Audience = new List<string> { config["Google:ClientId"]!};
-            payload = await GoogleJsonWebSignature.ValidateAsync(request.Credential, settings);
-        }
-        catch (InvalidJwtException)
-        {
-            return Unauthorized(new {code = "INVALID_GOOGLE_TOKEN"});
-        }
-
-        if (payload.EmailVerified == false)
+        GoogleJsonWebSignature.Payload? payload = await CheckGoogleCredential(request.Credential);
+        if (payload == null)
         {
             return Unauthorized(new {code = "INVALID_GOOGLE_TOKEN"});
         }
@@ -443,6 +432,49 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
         return Ok(new { confirmedToken });
     }
 
+    [EnableRateLimiting("login")]
+    [HttpPost("confirm-google")]
+    public async Task<IActionResult> ConfirmGoogle(GoogleLoginRequest request)
+    {
+        string userId = User.FindFirst("sub")!.Value;
+        AppUser? user = await userManager.FindByIdAsync(userId);
+        if (user == null)
+        {
+            return Unauthorized(new { code = "NOT_LOGGED_IN" });
+        }
+
+        if (await userManager.HasPasswordAsync(user))
+        {
+            return BadRequest(new { code = "USE_PASSWORD" });
+        }
+
+        GoogleJsonWebSignature.Payload? payload = await CheckGoogleCredential(request.Credential);
+        if (payload == null)
+        {
+            await LogSecurity(user, "ConfirmGoogle", "Failed");
+            return BadRequest(new { code = "INVALID_GOOGLE_TOKEN" });
+        }
+
+        long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        if (payload.IssuedAtTimeSeconds == null || now - payload.IssuedAtTimeSeconds > 300)
+        {
+            return BadRequest(new { code = "GOOGLE_TOKEN_TOO_OLD" });
+        }
+
+        AppUser? googleUser = await userManager.FindByLoginAsync("Google", payload.Subject);
+        if (googleUser == null || googleUser.Id != user.Id)
+        {
+            await LogSecurity(user, "ConfirmGoogle", "Failed");
+            return BadRequest(new { code = "WRONG_GOOGLE_ACCOUNT" });
+        }
+
+        await LogSecurity(user, "ConfirmGoogle", "Succeeded");
+
+        IList<string> roles = await userManager.GetRolesAsync(user);
+        string confirmedToken = tokenService.CreateConfirmed(user, roles);
+        return Ok(new { confirmedToken });
+    }
+
     [HttpGet("me")]
     public IActionResult Me()
     {
@@ -467,6 +499,27 @@ public class AuthController(UserManager<AppUser> userManager, HotelDbContext db,
             errorCodes.Add(error.Code);
         }
         return errorCodes;
+    }
+
+    private async Task<GoogleJsonWebSignature.Payload?> CheckGoogleCredential(string credential)
+    {
+        try
+        {
+            var settings = new GoogleJsonWebSignature.ValidationSettings();
+            settings.Audience = new List<string> { config["Google:ClientId"]! };
+            GoogleJsonWebSignature.Payload payload = await GoogleJsonWebSignature.ValidateAsync(credential, settings);
+
+            if (payload.EmailVerified == false)
+            {
+                return null;
+            }
+
+            return payload;
+        }
+        catch (InvalidJwtException)
+        {
+            return null;
+        }
     }
 
     private async Task<AppUser?> LinkGoogleAccount(GoogleJsonWebSignature.Payload payload)
