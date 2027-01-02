@@ -341,7 +341,7 @@ public class CheckInService(HotelDbContext db, DocumentProtector documentProtect
         return false;
     }
 
-    private async Task<string?> CheckRoomAsync(Room? room, long roomTierId)
+    public async Task<string?> CheckRoomAsync(Room? room, long roomTierId)
     {
         if (room == null)
         {

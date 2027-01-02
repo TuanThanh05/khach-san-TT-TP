@@ -291,6 +291,7 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
             b.Property(x => x.CheckedInByName).HasMaxLength(256);
             b.HasOne(x => x.Booking).WithMany().HasForeignKey(x => x.BookingId);
             b.HasOne(x => x.Room).WithMany().HasForeignKey(x => x.RoomId).OnDelete(DeleteBehavior.Restrict);
+            b.Property(x => x.LeaveReason).HasMaxLength(500);
         });
 
         modelBuilder.Entity<StayGuest>(b =>

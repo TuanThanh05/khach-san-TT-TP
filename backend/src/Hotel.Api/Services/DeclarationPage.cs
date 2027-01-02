@@ -11,7 +11,13 @@ public class DeclarationPage(DocumentProtector documentProtector)
 
     public string Create(Setting setting, Booking booking, List<RoomStay> stays, List<StayGuest> guests)
     {
-        string rooms = string.Join(", ", stays.Select(x => x.Room!.RoomNumber).Distinct().Order());
+        List<RoomStay> currentStays = stays.Where(x => x.LeftAt == null).ToList();
+        if (currentStays.Count == 0)
+        {
+            currentStays = stays;
+        }
+
+        string rooms = string.Join(", ", currentStays.Select(x => x.Room!.RoomNumber).Distinct().Order());
         DateTime startTime = stays.Min(x => x.CheckedInAt).AddHours(7);
         StayGuest representative = guests.First(x => x.IsRepresentative);
         DateTime now = DateTime.UtcNow.AddHours(7);

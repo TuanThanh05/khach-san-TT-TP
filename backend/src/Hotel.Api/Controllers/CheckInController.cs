@@ -151,7 +151,8 @@ public class CheckInController(
                 roomNumber = x.Room!.RoomNumber,
                 checkedInAt = DateTime.SpecifyKind(x.CheckedInAt, DateTimeKind.Utc),
                 checkedInByName = x.CheckedInByName,
-                leftAt = x.LeftAt == null ? (DateTime?)null : DateTime.SpecifyKind(x.LeftAt.Value, DateTimeKind.Utc)
+                leftAt = x.LeftAt == null ? (DateTime?)null : DateTime.SpecifyKind(x.LeftAt.Value, DateTimeKind.Utc),
+                leaveReason = x.LeaveReason
             }),
             guests = guests.OrderBy(x => x.Id).Select(x => new
             {

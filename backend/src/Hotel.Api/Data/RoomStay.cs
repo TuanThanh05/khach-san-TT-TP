@@ -10,4 +10,5 @@ public class RoomStay
     public DateTime CheckedInAt { get; set; }
     public string CheckedInByName { get; set; } = "";
     public DateTime? LeftAt { get; set; }
+    public string? LeaveReason { get; set; }
 }

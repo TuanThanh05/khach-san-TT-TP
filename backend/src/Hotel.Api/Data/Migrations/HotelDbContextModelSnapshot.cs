@@ -958,6 +958,10 @@ namespace Hotel.Api.Data.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("varchar(256)");
 
+                    b.Property<string>("LeaveReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
                     b.Property<DateTime?>("LeftAt")
                         .HasColumnType("datetime(6)");
 

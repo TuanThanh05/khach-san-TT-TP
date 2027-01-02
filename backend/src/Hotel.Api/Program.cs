@@ -65,6 +65,7 @@ builder.Services.AddScoped<DeclarationPage>();
 builder.Services.AddScoped<HousekeepingService>();
 builder.Services.AddScoped<FrontDeskService>();
 builder.Services.AddScoped<WalkInService>();
+builder.Services.AddScoped<RoomChangeService>();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
     o.MapInboundClaims = false;
