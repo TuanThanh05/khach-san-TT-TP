@@ -26,6 +26,7 @@ public class CancellationResult
 public class BookingCancellationService(
     HotelDbContext db,
     BookingEmailService bookingEmailService,
+    RefundService refundService,
     AuditService auditService)
 {
     public async Task<CancellationResult> PreviewAsync(long bookingId, long userId)
@@ -59,6 +60,12 @@ public class BookingCancellationService(
         booking.CancellationPercent = quote.Percent;
         booking.CancellationFee = quote.Fee;
         booking.RefundAmount = quote.RefundAmount;
+        if (quote.RefundAmount > 0)
+        {
+            string refundReason = string.IsNullOrEmpty(reason) ? "Khách hủy đơn" : reason;
+            refundService.AddAutomatic(booking, RefundSources.Cancellation, quote.RefundAmount, refundReason, null);
+        }
+
         await db.SaveChangesAsync();
 
         await LogAsync(booking, reason);

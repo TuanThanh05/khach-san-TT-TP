@@ -58,6 +58,7 @@ public class PaymentService(
     VnpayService vnpayService,
     AvailabilityService availabilityService,
     BookingEmailService bookingEmailService,
+    RefundService refundService,
     AuditService auditService)
 {
     public async Task<PaymentLinkResult> CreateVnpayLinkAsync(long bookingId, long userId, string ipAddress)
@@ -241,7 +242,9 @@ public class PaymentService(
         await db.Database.ExecuteSqlRawAsync("SELECT Id FROM Booking WHERE Id = {0} FOR UPDATE", found.BookingId);
 
         Payment payment = await db.Payment.FirstAsync(x => x.Id == found.Id);
-        bool isFinished = payment.Status == PaymentStatus.Succeeded || payment.Status == PaymentStatus.NeedsRefund;
+        bool isFinished = payment.Status == PaymentStatus.Succeeded
+            || payment.Status == PaymentStatus.NeedsRefund
+            || payment.Status == PaymentStatus.Refunded;
         bool isSameFailure = payment.Status == PaymentStatus.Failed && isPaid == false;
         if (isFinished || isSameFailure)
         {
@@ -268,6 +271,11 @@ public class PaymentService(
         {
             payment.PaidAt = DateTime.UtcNow;
             payment.Status = await AcceptMoneyAsync(payment, booking);
+            if (payment.Status == PaymentStatus.NeedsRefund)
+            {
+                refundService.AddAutomatic(
+                    booking, RefundSources.Surplus, payment.Amount, "Khoản thanh toán dư hoặc tới trễ", payment.Id);
+            }
         }
 
         await db.SaveChangesAsync();

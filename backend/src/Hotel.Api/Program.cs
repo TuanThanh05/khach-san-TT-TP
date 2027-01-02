@@ -56,6 +56,8 @@ builder.Services.AddScoped<BookingEmailService>();
 builder.Services.AddScoped<PaymentService>();
 builder.Services.AddScoped<QrCodeService>();
 builder.Services.AddScoped<BookingCancellationService>();
+builder.Services.AddScoped<RefundService>();
+builder.Services.AddScoped<RefundQueryService>();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
     o.MapInboundClaims = false;

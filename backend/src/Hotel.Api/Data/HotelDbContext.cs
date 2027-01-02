@@ -24,6 +24,8 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
     public DbSet<BookingNight> BookingNight => Set<BookingNight>();
     public DbSet<BookingGuest> BookingGuest => Set<BookingGuest>();
     public DbSet<Payment> Payment => Set<Payment>();
+    public DbSet<RefundRequest> RefundRequest => Set<RefundRequest>();
+    public DbSet<RefundFile> RefundFile => Set<RefundFile>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
 
@@ -244,6 +246,37 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
             b.Property(x => x.Purpose).HasMaxLength(20).HasDefaultValue("Booking");
             b.Property(x => x.ReceivedAmount).HasPrecision(18, 0);
             b.Property(x => x.CollectedByName).HasMaxLength(256);
+        });
+
+        modelBuilder.Entity<RefundRequest>(b =>
+        {
+            b.Property(x => x.Source).HasMaxLength(20);
+            b.Property(x => x.Status).HasMaxLength(20);
+            b.Property(x => x.Amount).HasPrecision(18, 0);
+            b.Property(x => x.Nights).HasMaxLength(1000);
+            b.Property(x => x.Reason).HasMaxLength(1000);
+            b.Property(x => x.CreatedByName).HasMaxLength(256);
+            b.Property(x => x.CreatedByRole).HasMaxLength(20);
+            b.Property(x => x.AcceptedByName).HasMaxLength(256);
+            b.Property(x => x.SubmittedByName).HasMaxLength(256);
+            b.Property(x => x.SubmittedByRole).HasMaxLength(20);
+            b.Property(x => x.StaffNote).HasMaxLength(1000);
+            b.Property(x => x.DecidedByName).HasMaxLength(256);
+            b.Property(x => x.DecidedByRole).HasMaxLength(20);
+            b.Property(x => x.RejectReason).HasMaxLength(500);
+            b.Property(x => x.RefundedByName).HasMaxLength(256);
+            b.Property(x => x.RefundMethod).HasMaxLength(20);
+            b.Property(x => x.TransactionNo).HasMaxLength(50);
+            b.HasOne(x => x.Booking).WithMany().HasForeignKey(x => x.BookingId);
+            b.HasOne<Payment>().WithMany().HasForeignKey(x => x.PaymentId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<RefundFile>(b =>
+        {
+            b.Property(x => x.FileName).HasMaxLength(100);
+            b.Property(x => x.ContentType).HasMaxLength(50);
+            b.Property(x => x.Content).HasColumnType("mediumblob");
+            b.HasOne(x => x.RefundRequest).WithMany().HasForeignKey(x => x.RefundRequestId);
         });
     }
 

@@ -74,6 +74,27 @@ public class BookingEmailService(EmailService emailService, QrCodeService qrCode
         await SendSafelyAsync(booking, "Đã hủy đơn " + booking.Code, html);
     }
 
+    public async Task SendRefundRejectedAsync(Booking booking, string reason)
+    {
+        string html = $"""
+            <p>Xin chào {WebUtility.HtmlEncode(booking.ContactName)},</p>
+            <p>Yêu cầu hoàn tiền của đơn {booking.Code} không được chấp nhận.</p>
+            <p>Lý do: {WebUtility.HtmlEncode(reason)}</p>
+            """;
+
+        await SendSafelyAsync(booking, "Kết quả yêu cầu hoàn tiền " + booking.Code, html);
+    }
+
+    public async Task SendRefundedAsync(Booking booking, decimal amount)
+    {
+        string html = $"""
+            <p>Xin chào {WebUtility.HtmlEncode(booking.ContactName)},</p>
+            <p>Khách sạn đã hoàn {FormatMoney(amount)} cho đơn {booking.Code}.</p>
+            """;
+
+        await SendSafelyAsync(booking, "Đã hoàn tiền " + booking.Code, html);
+    }
+
     private async Task SendSafelyAsync(Booking booking, string subject, string html, byte[]? qrImage = null)
     {
         if (string.IsNullOrEmpty(booking.ContactEmail))
