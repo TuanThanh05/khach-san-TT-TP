@@ -86,17 +86,19 @@ public class CheckInController(
 
         string status = BookingService.GetCurrentStatus(booking);
         decimal remainingAmount = BookingCalculator.GetRemainingAmount(booking);
-        bool isInHouse = status == BookingStatus.CheckedIn || status == BookingStatus.AwaitingSettlement;
+        bool isRoomPaid = BookingCalculator.IsRoomPaid(booking);
 
         return Ok(new
         {
             status,
             paymentType = booking.PaymentType,
             totalPrice = booking.TotalPrice,
+            chargeAmount = booking.ChargeAmount,
             paidAmount = BookingCalculator.GetPaidAmount(booking),
             remainingAmount,
-            isFullyPaid = BookingCalculator.GetPaidAmount(booking) >= booking.TotalPrice,
-            canCheckOut = isInHouse && remainingAmount == 0
+            isRoomPaid,
+            isFullyPaid = BookingCalculator.GetPaidAmount(booking) >= booking.TotalPrice + booking.ChargeAmount,
+            canCheckIn = status == BookingStatus.Confirmed && isRoomPaid
         });
     }
 

@@ -27,6 +27,7 @@ public class RemainingResult
     public string Code { get; set; } = "";
     public DateTime Now { get; set; }
     public decimal TotalPrice { get; set; }
+    public decimal ChargeAmount { get; set; }
     public decimal PaidAmount { get; set; }
     public decimal RemainingAmount { get; set; }
     public bool CanPayOnline { get; set; }
@@ -113,6 +114,7 @@ public class PaymentService(
         result.Code = booking.Code;
         result.Now = DateTime.UtcNow;
         result.TotalPrice = booking.TotalPrice;
+        result.ChargeAmount = booking.ChargeAmount;
         result.PaidAmount = BookingCalculator.GetPaidAmount(booking);
         result.RemainingAmount = BookingCalculator.GetRemainingAmount(booking);
         result.CanPayOnline = result.RemainingAmount > 0 && setting.IsVnpayEnabled && vnpayService.IsConfigured();
@@ -199,6 +201,7 @@ public class PaymentService(
         payment.PaidAt = payment.CreatedAt;
         db.Payment.Add(payment);
         ExtendCheckInDeadline(booking);
+        BookingCalculator.CloseIfSettled(booking);
 
         await db.SaveChangesAsync();
         await LogAsync("CollectPayment", payment, booking);
@@ -271,6 +274,7 @@ public class PaymentService(
         {
             payment.PaidAt = DateTime.UtcNow;
             payment.Status = await AcceptMoneyAsync(payment, booking);
+            BookingCalculator.CloseIfSettled(booking);
             if (payment.Status == PaymentStatus.NeedsRefund)
             {
                 refundService.AddAutomatic(

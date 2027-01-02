@@ -23,6 +23,7 @@ public class Booking
     public DateTime? HoldUntil { get; set; }
 
     public decimal TotalPrice { get; set; }
+    public decimal ChargeAmount { get; set; }
     public string? TaxName { get; set; }
     public int TaxPercent { get; set; }
     public decimal TaxAmount { get; set; }

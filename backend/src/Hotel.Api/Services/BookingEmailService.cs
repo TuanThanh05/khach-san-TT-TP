@@ -49,7 +49,7 @@ public class BookingEmailService(EmailService emailService, QrCodeService qrCode
         string html = $"""
             <p>Xin chào {WebUtility.HtmlEncode(booking.ContactName)},</p>
             <p>Chúng tôi đã nhận {FormatMoney(amount)} cho đơn {booking.Code}.</p>
-            <p>Đơn của bạn đã được thanh toán đủ {FormatMoney(booking.TotalPrice)}.</p>
+            <p>Đơn của bạn đã được thanh toán đủ {FormatMoney(booking.TotalPrice + booking.ChargeAmount)}.</p>
             """;
 
         await SendSafelyAsync(booking, "Đã thanh toán đủ đơn " + booking.Code, html);

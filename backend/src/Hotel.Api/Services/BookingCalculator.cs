@@ -54,7 +54,20 @@ public static class BookingCalculator
             return 0;
         }
 
-        return Math.Max(booking.TotalPrice - GetPaidAmount(booking), 0);
+        return Math.Max(booking.TotalPrice + booking.ChargeAmount - GetPaidAmount(booking), 0);
+    }
+
+    public static bool IsRoomPaid(Booking booking)
+    {
+        return GetPaidAmount(booking) >= booking.TotalPrice;
+    }
+
+    public static void CloseIfSettled(Booking booking)
+    {
+        if (booking.Status == BookingStatus.AwaitingSettlement && GetRemainingAmount(booking) == 0)
+        {
+            booking.Status = BookingStatus.CheckedOut;
+        }
     }
 
     public static DateTime GetCheckInTime(DateOnly startDate, int checkInHour)

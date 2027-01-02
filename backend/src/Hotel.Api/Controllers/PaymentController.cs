@@ -40,6 +40,7 @@ public class PaymentController(PaymentService paymentService, ILogger<PaymentCon
             code = result.Code,
             now = result.Now,
             totalPrice = result.TotalPrice,
+            chargeAmount = result.ChargeAmount,
             paidAmount = result.PaidAmount,
             remainingAmount = result.RemainingAmount,
             canPayOnline = result.CanPayOnline,

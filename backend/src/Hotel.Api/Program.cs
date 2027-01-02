@@ -60,6 +60,7 @@ builder.Services.AddScoped<RefundService>();
 builder.Services.AddScoped<RefundQueryService>();
 builder.Services.AddScoped<DocumentProtector>();
 builder.Services.AddScoped<CheckInService>();
+builder.Services.AddScoped<CheckOutService>();
 builder.Services.AddScoped<DeclarationPage>();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {

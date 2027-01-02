@@ -123,7 +123,11 @@ public class CheckInService(HotelDbContext db, DocumentProtector documentProtect
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
         await db.Database.ExecuteSqlRawAsync("SELECT Id FROM Booking WHERE Id = {0} FOR UPDATE", request.BookingId);
 
-        Booking? booking = await db.Booking.Include(x => x.Items).FirstOrDefaultAsync(x => x.Id == request.BookingId);
+        Booking? booking = await db.Booking
+            .Include(x => x.Items)
+            .Include(x => x.Payments)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(x => x.Id == request.BookingId);
         if (booking == null)
         {
             return CheckInResult.Fail("BOOKING_NOT_FOUND");
@@ -254,6 +258,11 @@ public class CheckInService(HotelDbContext db, DocumentProtector documentProtect
         if (StayRuleService.GetToday() < booking.StartDate)
         {
             return "TOO_EARLY";
+        }
+
+        if (BookingCalculator.IsRoomPaid(booking) == false)
+        {
+            return "ROOM_NOT_PAID";
         }
 
         if (string.IsNullOrWhiteSpace(request.CheckInCode))

@@ -28,6 +28,7 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
     public DbSet<RefundFile> RefundFile => Set<RefundFile>();
     public DbSet<RoomStay> RoomStay => Set<RoomStay>();
     public DbSet<StayGuest> StayGuest => Set<StayGuest>();
+    public DbSet<StayCharge> StayCharge => Set<StayCharge>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
 
@@ -215,6 +216,7 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
             b.Property(x => x.CancellationFee).HasPrecision(18, 0);
             b.Property(x => x.RefundAmount).HasPrecision(18, 0);
             b.Property(x => x.StayReason).HasMaxLength(200);
+            b.Property(x => x.ChargeAmount).HasPrecision(18, 0);
         });
 
         modelBuilder.Entity<BookingItem>(b =>
@@ -298,6 +300,19 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
             b.Property(x => x.DocumentLastDigits).HasMaxLength(4);
             b.Property(x => x.Address).HasMaxLength(300);
             b.Property(x => x.Phone).HasMaxLength(20);
+            b.HasOne<Booking>().WithMany().HasForeignKey(x => x.BookingId);
+        });
+
+        modelBuilder.Entity<StayCharge>(b =>
+        {
+            b.Property(x => x.RoomNumber).HasMaxLength(10);
+            b.Property(x => x.Type).HasMaxLength(20);
+            b.Property(x => x.Name).HasMaxLength(200);
+            b.Property(x => x.UnitPrice).HasPrecision(18, 0);
+            b.Property(x => x.Amount).HasPrecision(18, 0);
+            b.Property(x => x.CreatedByName).HasMaxLength(256);
+            b.Property(x => x.VoidedByName).HasMaxLength(256);
+            b.Property(x => x.VoidReason).HasMaxLength(500);
             b.HasOne<Booking>().WithMany().HasForeignKey(x => x.BookingId);
         });
     }
