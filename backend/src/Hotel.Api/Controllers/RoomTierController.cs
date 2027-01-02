@@ -57,7 +57,12 @@ public class UpdateStatusRequest
 
 [ApiController]
 [Route("api/room-tiers")]
-public class RoomTiersController(HotelDbContext db, AuditService auditService, PriceService priceService, SettingService settingService) : ControllerBase
+public class RoomTiersController(
+    HotelDbContext db,
+    AuditService auditService,
+    PriceService priceService,
+    SettingService settingService,
+    CloudinaryService cloudinaryService) : ControllerBase
 {
     [AllowAnonymous]
     [HttpGet]
@@ -183,6 +188,7 @@ public class RoomTiersController(HotelDbContext db, AuditService auditService, P
         tier.Capacity = request.Capacity;
         tier.BedType = request.BedType.Trim();
 
+        List<RoomTierImage> removedImages = new List<RoomTierImage>();
         if (request.ImageIds != null)
         {
             foreach (RoomTierImage image in tier.Images.ToList())
@@ -191,6 +197,7 @@ public class RoomTiersController(HotelDbContext db, AuditService auditService, P
                 if (position == -1)
                 {
                     tier.Images.Remove(image);
+                    removedImages.Add(image);
                 }
                 else
                 {
@@ -203,6 +210,11 @@ public class RoomTiersController(HotelDbContext db, AuditService auditService, P
         await db.SaveChangesAsync();
         await Log("Room", "UpdateRoomTier", id, oldValues, JsonSerializer.Serialize(tier));
         await transaction.CommitAsync();
+
+        foreach (RoomTierImage image in removedImages)
+        {
+            await cloudinaryService.DeleteAsync(image.PublicId);
+        }
 
         return NoContent();
     }

@@ -59,7 +59,7 @@ public static class EvidenceFileReader
         return result;
     }
 
-    private static string? FindExtension(byte[] content)
+    public static string? FindExtension(byte[] content)
     {
         if (StartsWith(content, 0, [0xFF, 0xD8, 0xFF]))
         {
@@ -102,7 +102,7 @@ public static class EvidenceFileReader
         return true;
     }
 
-    private static string GetContentType(string extension)
+    public static string GetContentType(string extension)
     {
         switch (extension)
         {

@@ -68,6 +68,8 @@ builder.Services.AddScoped<WalkInService>();
 builder.Services.AddScoped<RoomChangeService>();
 builder.Services.AddScoped<ReportService>();
 builder.Services.AddScoped<ReportExcelService>();
+builder.Services.AddHttpClient<CloudinaryService>(o => o.Timeout = TimeSpan.FromSeconds(30));
+builder.Services.AddScoped<RoomTierImageService>();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
     o.MapInboundClaims = false;
