@@ -838,10 +838,17 @@ namespace Hotel.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    b.Property<string>("CleaningByName")
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
                     b.Property<string>("CleaningStatus")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime?>("CleaningUpdatedAt")
+                        .HasColumnType("datetime(6)");
 
                     b.Property<string>("Condition")
                         .IsRequired()

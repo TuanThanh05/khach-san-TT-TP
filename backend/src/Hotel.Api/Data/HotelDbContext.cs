@@ -126,6 +126,7 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
             b.HasIndex(x => x.RoomNumber).IsUnique();
             b.HasOne(x => x.RoomTier).WithMany().HasForeignKey(x => x.RoomTierId).OnDelete(DeleteBehavior.Restrict);
             b.Property(x => x.Condition).HasMaxLength(20).HasDefaultValue("Normal");
+            b.Property(x => x.CleaningByName).HasMaxLength(256);
         });
         modelBuilder.Entity<ManagerSetting>(b =>
         {
