@@ -24,6 +24,21 @@ public class CollectPaymentRequest
 [Authorize(Roles = "Receptionist")]
 public class ReceptionBookingController(HotelDbContext db, PaymentService paymentService) : ControllerBase
 {
+    [HttpGet]
+    public async Task<IActionResult> SearchByPhone([Required, RegularExpression("^0[0-9]{9}$")] string phone)
+    {
+        List<Booking> bookings = await db.Booking
+            .Include(x => x.Items)
+            .Include(x => x.Payments)
+            .AsSplitQuery()
+            .Where(x => x.ContactPhone == phone)
+            .OrderByDescending(x => x.Id)
+            .Take(20)
+            .ToListAsync();
+
+        return Ok(bookings.Select(x => new { customerName = x.ContactName, booking = BookingResponse.CreateListItem(x) }));
+    }
+
     [HttpGet("{code}")]
     public async Task<IActionResult> GetByCode(string code)
     {

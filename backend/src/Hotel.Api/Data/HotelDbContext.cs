@@ -26,6 +26,8 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
     public DbSet<Payment> Payment => Set<Payment>();
     public DbSet<RefundRequest> RefundRequest => Set<RefundRequest>();
     public DbSet<RefundFile> RefundFile => Set<RefundFile>();
+    public DbSet<RoomStay> RoomStay => Set<RoomStay>();
+    public DbSet<StayGuest> StayGuest => Set<StayGuest>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
 
@@ -212,6 +214,7 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
             b.HasMany(x => x.Payments).WithOne(x => x.Booking).HasForeignKey(x => x.BookingId);
             b.Property(x => x.CancellationFee).HasPrecision(18, 0);
             b.Property(x => x.RefundAmount).HasPrecision(18, 0);
+            b.Property(x => x.StayReason).HasMaxLength(200);
         });
 
         modelBuilder.Entity<BookingItem>(b =>
@@ -277,6 +280,25 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
             b.Property(x => x.ContentType).HasMaxLength(50);
             b.Property(x => x.Content).HasColumnType("mediumblob");
             b.HasOne(x => x.RefundRequest).WithMany().HasForeignKey(x => x.RefundRequestId);
+        });
+        modelBuilder.Entity<RoomStay>(b =>
+        {
+            b.Property(x => x.CheckedInByName).HasMaxLength(256);
+            b.HasOne(x => x.Booking).WithMany().HasForeignKey(x => x.BookingId);
+            b.HasOne(x => x.Room).WithMany().HasForeignKey(x => x.RoomId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<StayGuest>(b =>
+        {
+            b.Property(x => x.FullName).HasMaxLength(150);
+            b.Property(x => x.BirthDate).HasColumnType("date")
+                .HasConversion(v => v.ToDateTime(TimeOnly.MinValue), v => DateOnly.FromDateTime(v));
+            b.Property(x => x.DocumentType).HasMaxLength(20);
+            b.Property(x => x.DocumentEncrypted).HasMaxLength(200);
+            b.Property(x => x.DocumentLastDigits).HasMaxLength(4);
+            b.Property(x => x.Address).HasMaxLength(300);
+            b.Property(x => x.Phone).HasMaxLength(20);
+            b.HasOne<Booking>().WithMany().HasForeignKey(x => x.BookingId);
         });
     }
 

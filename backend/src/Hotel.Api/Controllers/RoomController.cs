@@ -27,7 +27,7 @@ public class UpdateRoomStatusRequest
 [ApiController]
 [Route("api/rooms")]
 [Authorize(Roles = "Manager,Housekeeper")]
-public class RoomController(HotelDbContext db, SettingService settingService, AuditService auditService) : ControllerBase
+public class RoomController(HotelDbContext db, SettingService settingService, CheckInService checkInService, AuditService auditService) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetAll(long? roomTierId)
@@ -113,6 +113,11 @@ public class RoomController(HotelDbContext db, SettingService settingService, Au
             }
             else if (room.RoomTierId != request.RoomTierId)
             {
+                if (await checkInService.IsOccupiedAsync(room.Id))
+                {
+                    return Conflict(new { code = "ROOM_OCCUPIED", roomNumber = number });
+                }
+
                 room.RoomTierId = request.RoomTierId;
                 moved.Add(number);
             }
@@ -148,17 +153,24 @@ public class RoomController(HotelDbContext db, SettingService settingService, Au
     [HttpPut("{id}/status")]
     public async Task<IActionResult> UpdateStatus(long id, UpdateRoomStatusRequest request)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlRawAsync("SELECT Id FROM Room WHERE Id = {0} FOR UPDATE", id);
+
         Room? room = await db.Room.FirstOrDefaultAsync(x => x.Id == id);
         if (room == null)
         {
             return NotFound(new { code = "ROOM_NOT_FOUND" });
         }
 
+        if (request.IsActive == false && await checkInService.IsOccupiedAsync(id))
+        {
+            return Conflict(new { code = "ROOM_OCCUPIED" });
+        }
+
         string oldValues = JsonSerializer.Serialize(new { room.RoomNumber, room.IsActive });
         room.IsActive = request.IsActive!.Value;
         string newValues = JsonSerializer.Serialize(new { room.RoomNumber, room.IsActive });
 
-        await using var transaction = await db.Database.BeginTransactionAsync();
         await db.SaveChangesAsync();
         await auditService.LogAsync(new AuditLog
         {

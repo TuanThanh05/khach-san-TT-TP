@@ -272,6 +272,10 @@ namespace Hotel.Api.Data.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("varchar(30)");
 
+                    b.Property<string>("StayReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
                     b.Property<decimal>("TaxAmount")
                         .HasPrecision(18)
                         .HasColumnType("decimal(18,0)");
@@ -915,6 +919,38 @@ namespace Hotel.Api.Data.Migrations
                     b.ToTable("RoomConditionLog");
                 });
 
+            modelBuilder.Entity("Hotel.Api.Data.RoomStay", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("BookingId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CheckedInAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("CheckedInByName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<DateTime?>("LeftAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<long>("RoomId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId");
+
+                    b.HasIndex("RoomId");
+
+                    b.ToTable("RoomStay");
+                });
+
             modelBuilder.Entity("Hotel.Api.Data.RoomTier", b =>
                 {
                     b.Property<long>("Id")
@@ -1059,6 +1095,53 @@ namespace Hotel.Api.Data.Migrations
                             MaxNights = 30,
                             MaxRooms = 5
                         });
+                });
+
+            modelBuilder.Entity("Hotel.Api.Data.StayGuest", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)");
+
+                    b.Property<DateTime>("BirthDate")
+                        .HasColumnType("date");
+
+                    b.Property<long>("BookingId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("DocumentEncrypted")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("DocumentLastDigits")
+                        .HasMaxLength(4)
+                        .HasColumnType("varchar(4)");
+
+                    b.Property<string>("DocumentType")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<bool>("IsRepresentative")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId");
+
+                    b.ToTable("StayGuest");
                 });
 
             modelBuilder.Entity("Hotel.Api.Data.Tax", b =>
@@ -1387,11 +1470,39 @@ namespace Hotel.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Hotel.Api.Data.RoomStay", b =>
+                {
+                    b.HasOne("Hotel.Api.Data.Booking", "Booking")
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Hotel.Api.Data.Room", "Room")
+                        .WithMany()
+                        .HasForeignKey("RoomId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Booking");
+
+                    b.Navigation("Room");
+                });
+
             modelBuilder.Entity("Hotel.Api.Data.RoomTierImage", b =>
                 {
                     b.HasOne("Hotel.Api.Data.RoomTier", null)
                         .WithMany("Images")
                         .HasForeignKey("RoomTierId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Hotel.Api.Data.StayGuest", b =>
+                {
+                    b.HasOne("Hotel.Api.Data.Booking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

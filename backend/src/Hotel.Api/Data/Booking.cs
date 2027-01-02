@@ -11,6 +11,7 @@ public class Booking
     public string ContactPhone { get; set; } = "";
     public string? ContactEmail { get; set; }
     public bool IsForOthers { get; set; }
+    public string? StayReason { get; set; }
 
     public DateOnly StartDate { get; set; }
     public DateOnly EndDate { get; set; }

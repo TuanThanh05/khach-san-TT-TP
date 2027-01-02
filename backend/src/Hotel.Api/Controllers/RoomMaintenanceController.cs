@@ -23,7 +23,7 @@ public class RoomNoteRequest
 [ApiController]
 [Route("api/rooms")]
 [Authorize(Roles = "Manager,Housekeeper")]
-public class RoomMaintenanceController(HotelDbContext db, SettingService settingService, AuditService auditService) : ControllerBase
+public class RoomMaintenanceController(HotelDbContext db, SettingService settingService, CheckInService checkInService, AuditService auditService) : ControllerBase
 {
     private const string Normal = "Normal";
     private const string HasIssue = "HasIssue";
@@ -94,7 +94,8 @@ public class RoomMaintenanceController(HotelDbContext db, SettingService setting
 
         ManagerSetting setting = await settingService.GetManagerAsync();
         string newCondition = HasIssue;
-        if (setting.AutoStartMaintenance)
+        bool isOccupied = await checkInService.IsOccupiedAsync(id);
+        if (setting.AutoStartMaintenance && isOccupied == false)
         {
             newCondition = Maintenance;
         }
@@ -171,6 +172,11 @@ public class RoomMaintenanceController(HotelDbContext db, SettingService setting
         if (room.Condition == Maintenance)
         {
             return Conflict(new { code = "ROOM_IN_MAINTENANCE" });
+        }
+
+        if (await checkInService.IsOccupiedAsync(id))
+        {
+            return Conflict(new { code = "ROOM_OCCUPIED" });
         }
 
         await ChangeCondition(room, Maintenance, "StartMaintenance", request.Reason);
