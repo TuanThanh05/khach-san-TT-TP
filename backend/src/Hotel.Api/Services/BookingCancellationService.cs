@@ -29,13 +29,13 @@ public class BookingCancellationService(
     RefundService refundService,
     AuditService auditService)
 {
-    public async Task<CancellationResult> PreviewAsync(long bookingId, long userId)
+    public async Task<CancellationResult> PreviewAsync(long bookingId, long? userId)
     {
         Booking? booking = await FindBookingAsync(bookingId, userId);
         return CreateQuote(booking);
     }
 
-    public async Task<CancellationResult> CancelAsync(long bookingId, long userId, decimal expectedRefund, string? reason)
+    public async Task<CancellationResult> CancelAsync(long bookingId, long? userId, decimal expectedRefund, string? reason)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
         await db.Database.ExecuteSqlRawAsync("SELECT Id FROM Booking WHERE Id = {0} FOR UPDATE", bookingId);
@@ -75,11 +75,15 @@ public class BookingCancellationService(
         return result;
     }
 
-    private async Task<Booking?> FindBookingAsync(long bookingId, long userId)
+    private async Task<Booking?> FindBookingAsync(long bookingId, long? userId)
     {
-        return await db.Booking
-            .Include(x => x.Payments)
-            .FirstOrDefaultAsync(x => x.Id == bookingId && x.UserId == userId);
+        IQueryable<Booking> query = db.Booking.Include(x => x.Payments);
+        if (userId == null)
+        {
+            return await query.FirstOrDefaultAsync(x => x.Id == bookingId && x.Source == BookingSources.WalkIn);
+        }
+
+        return await query.FirstOrDefaultAsync(x => x.Id == bookingId && x.UserId == userId);
     }
 
     private static CancellationResult CreateQuote(Booking? booking)

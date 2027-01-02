@@ -180,7 +180,7 @@ public class PaymentService(
 
         decimal remainingAmount = BookingCalculator.GetRemainingAmount(booking);
         result.RemainingAmount = remainingAmount;
-        result.Error = CheckReceivedAmount(request, remainingAmount);
+        result.Error = CheckReceivedAmount(request.Method, request.ReceivedAmount, remainingAmount);
         if (result.Error != null)
         {
             return result;
@@ -366,19 +366,19 @@ public class PaymentService(
         }
     }
 
-    private static string? CheckReceivedAmount(NewCollection request, decimal remainingAmount)
+    public static string? CheckReceivedAmount(string method, decimal receivedAmount, decimal remainingAmount)
     {
         if (remainingAmount == 0)
         {
             return "NOTHING_TO_PAY";
         }
 
-        if (request.ReceivedAmount < remainingAmount)
+        if (receivedAmount < remainingAmount)
         {
             return "NOT_ENOUGH_MONEY";
         }
 
-        if (request.Method != PaymentMethods.Cash && request.ReceivedAmount != remainingAmount)
+        if (method != PaymentMethods.Cash && receivedAmount != remainingAmount)
         {
             return "AMOUNT_MUST_MATCH";
         }

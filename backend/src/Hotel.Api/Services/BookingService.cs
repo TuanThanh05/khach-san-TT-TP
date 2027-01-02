@@ -7,7 +7,10 @@ namespace Hotel.Api.Services;
 
 public class NewBooking
 {
-    public long UserId { get; set; }
+    public long? UserId { get; set; }
+    public string Source { get; set; } = BookingSources.Web;
+    public string? CreatedByName { get; set; }
+    public Payment? Payment { get; set; }
     public long RoomTierId { get; set; }
     public DateOnly StartDate { get; set; }
     public int Nights { get; set; }
@@ -47,11 +50,17 @@ public class BookingService(
 {
     private const int AtHotelHoldHours = 4;
     private const int AtHotelMinimumHours = 2;
+    private const int WalkInCancellationPercent = 50;
 
     public async Task<BookingResult> CreateAsync(NewBooking request)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
-        await LockUserAsync(request.UserId);
+        bool isWalkIn = request.Source == BookingSources.WalkIn;
+        if (request.UserId != null)
+        {
+            await LockUserAsync(request.UserId.Value);
+        }
+
         await LockRoomTierAsync(request.RoomTierId);
 
         string? stayError = await stayRuleService.CheckAsync(request.StartDate, request.Nights, request.Quantity);
@@ -79,7 +88,12 @@ public class BookingService(
             return BookingResult.Fail(paymentError);
         }
 
-        Booking? unpaidBooking = await FindUnpaidBookingAsync(request.UserId, request.PaymentType);
+        Booking? unpaidBooking = null;
+        if (isWalkIn == false)
+        {
+            unpaidBooking = await FindUnpaidBookingAsync(request.UserId!.Value, request.PaymentType);
+        }
+
         if (unpaidBooking != null)
         {
             BookingResult result = BookingResult.Fail("UNPAID_BOOKING_EXISTS");
@@ -107,6 +121,8 @@ public class BookingService(
         Booking booking = new Booking();
         booking.Code = CodeGenerator.Create("TT", 8);
         booking.UserId = request.UserId;
+        booking.Source = request.Source;
+        booking.CreatedByName = request.CreatedByName;
         booking.ContactName = request.ContactName;
         booking.ContactPhone = request.ContactPhone;
         booking.ContactEmail = request.ContactEmail;
@@ -122,6 +138,10 @@ public class BookingService(
         AddRooms(booking, tier, request.Quantity, nightPrices);
         await CopyPoliciesAsync(booking, managerSetting);
         SetPayment(booking, request.PaymentType, setting.HoldMinutes);
+        if (isWalkIn)
+        {
+            SetWalkIn(booking, request.Payment!);
+        }
 
         db.Booking.Add(booking);
         await db.SaveChangesAsync();
@@ -130,7 +150,7 @@ public class BookingService(
 
         if (booking.PaymentType == PaymentTypes.AtHotel)
         {
-            await bookingEmailService.SendConfirmationAsync(booking, 0);
+            await bookingEmailService.SendConfirmationAsync(booking, BookingCalculator.GetPaidAmount(booking));
         }
 
         BookingResult success = new BookingResult();
@@ -286,6 +306,18 @@ public class BookingService(
         }
     }
 
+    private static void SetWalkIn(Booking booking, Payment payment)
+    {
+        CancellationFee fee = new CancellationFee();
+        fee.MinHours = 0;
+        fee.Percent = WalkInCancellationPercent;
+
+        booking.CancellationRules = JsonSerializer.Serialize(new List<CancellationFee> { fee });
+        booking.DepositPercent = 0;
+        booking.HoldUntil = BookingCalculator.GetPaidCheckInDeadline(booking.StartDate);
+        booking.Payments.Add(payment);
+    }
+
     private async Task LogAsync(string action, Booking booking)
     {
         AuditLog log = new AuditLog();
@@ -300,6 +332,7 @@ public class BookingService(
             booking.EndDate,
             booking.Status,
             booking.PaymentType,
+            booking.Source,
             booking.TotalPrice
         });
         await auditService.LogAsync(log);

@@ -6,6 +6,8 @@ public class Booking
     public string Code { get; set; } = "";
     public string? CheckInCode { get; set; }
     public long? UserId { get; set; }
+    public string Source { get; set; } = BookingSources.Web;
+    public string? CreatedByName { get; set; }
 
     public string ContactName { get; set; } = "";
     public string ContactPhone { get; set; } = "";

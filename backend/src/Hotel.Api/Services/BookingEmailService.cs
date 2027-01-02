@@ -116,7 +116,7 @@ public class BookingEmailService(EmailService emailService, QrCodeService qrCode
     {
         DateTime checkInTime = BookingCalculator.GetCheckInTime(booking.StartDate, booking.CheckInHour);
 
-        if (booking.PaymentType == PaymentTypes.AtHotel)
+        if (booking.PaymentType == PaymentTypes.AtHotel && BookingCalculator.IsRoomPaid(booking) == false)
         {
             string deadline = FormatTime(booking.HoldUntil!.Value);
             return $"<p>Bạn chọn trả tiền tại khách sạn. Phòng được giữ đến {deadline}. Sau giờ này phòng có thể được bán cho khách khác.</p>";

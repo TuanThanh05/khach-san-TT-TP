@@ -242,6 +242,10 @@ namespace Hotel.Api.Data.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<string>("CreatedByName")
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
                     b.Property<int>("DepositPercent")
                         .HasColumnType("int");
 
@@ -267,6 +271,13 @@ namespace Hotel.Api.Data.Migrations
                     b.Property<decimal>("RefundAmount")
                         .HasPrecision(18)
                         .HasColumnType("decimal(18,0)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("Web");
 
                     b.Property<DateTime>("StartDate")
                         .HasColumnType("date");

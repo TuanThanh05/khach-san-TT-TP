@@ -218,6 +218,8 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
             b.Property(x => x.RefundAmount).HasPrecision(18, 0);
             b.Property(x => x.StayReason).HasMaxLength(200);
             b.Property(x => x.ChargeAmount).HasPrecision(18, 0);
+            b.Property(x => x.Source).HasMaxLength(20).HasDefaultValue("Web");
+            b.Property(x => x.CreatedByName).HasMaxLength(256);
         });
 
         modelBuilder.Entity<BookingItem>(b =>
