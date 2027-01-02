@@ -214,7 +214,8 @@ public class BookingService(
                 x.UserId == userId &&
                 x.PaymentType == PaymentTypes.AtHotel &&
                 x.Status == BookingStatus.Confirmed &&
-                x.HoldUntil > now);
+                x.HoldUntil > now &&
+                x.Payments.Any(p => p.Status == PaymentStatus.Succeeded) == false);
         }
 
         return await db.Booking.FirstOrDefaultAsync(x =>

@@ -31,6 +31,11 @@ public class Booking
     public string CancellationRules { get; set; } = "[]";
     public string LateCheckoutRules { get; set; } = "[]";
 
+    public DateTime? CancelledAt { get; set; }
+    public int CancellationPercent { get; set; }
+    public decimal CancellationFee { get; set; }
+    public decimal RefundAmount { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public List<BookingItem> Items { get; set; } = new List<BookingItem>();

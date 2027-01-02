@@ -44,6 +44,36 @@ public class BookingEmailService(EmailService emailService, QrCodeService qrCode
         await SendSafelyAsync(booking, "Khoản thanh toán cần hoàn lại " + booking.Code, html);
     }
 
+    public async Task SendRemainingPaidAsync(Booking booking, decimal amount)
+    {
+        string html = $"""
+            <p>Xin chào {WebUtility.HtmlEncode(booking.ContactName)},</p>
+            <p>Chúng tôi đã nhận {FormatMoney(amount)} cho đơn {booking.Code}.</p>
+            <p>Đơn của bạn đã được thanh toán đủ {FormatMoney(booking.TotalPrice)}.</p>
+            """;
+
+        await SendSafelyAsync(booking, "Đã thanh toán đủ đơn " + booking.Code, html);
+    }
+
+    public async Task SendCancelledAsync(Booking booking)
+    {
+        string refundText = "Đơn này không có khoản tiền nào cần hoàn lại.";
+        if (booking.RefundAmount > 0)
+        {
+            refundText = $"Số tiền được hoàn lại: {FormatMoney(booking.RefundAmount)}. Khách sạn sẽ xử lý và thông báo cho bạn.";
+        }
+
+        string html = $"""
+            <p>Xin chào {WebUtility.HtmlEncode(booking.ContactName)},</p>
+            <p>Đơn {booking.Code} đã được hủy lúc {FormatTime(booking.CancelledAt!.Value)}.</p>
+            <p>Phí hủy: {FormatMoney(booking.CancellationFee)}.</p>
+            <p>{refundText}</p>
+            <p>Mã nhận phòng của đơn này không còn hiệu lực.</p>
+            """;
+
+        await SendSafelyAsync(booking, "Đã hủy đơn " + booking.Code, html);
+    }
+
     private async Task SendSafelyAsync(Booking booking, string subject, string html, byte[]? qrImage = null)
     {
         if (string.IsNullOrEmpty(booking.ContactEmail))

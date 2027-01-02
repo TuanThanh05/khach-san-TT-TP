@@ -40,6 +40,23 @@ public static class BookingCalculator
         return Math.Min(fee, paidAmount);
     }
 
+    public static decimal GetPaidAmount(Booking booking)
+    {
+        return booking.Payments.Where(x => x.Status == PaymentStatus.Succeeded).Sum(x => x.Amount);
+    }
+
+    public static decimal GetRemainingAmount(Booking booking)
+    {
+        string status = BookingService.GetCurrentStatus(booking);
+        bool isClosed = status == BookingStatus.Cancelled || status == BookingStatus.Expired || status == BookingStatus.NoShow;
+        if (isClosed)
+        {
+            return 0;
+        }
+
+        return Math.Max(booking.TotalPrice - GetPaidAmount(booking), 0);
+    }
+
     public static DateTime GetCheckInTime(DateOnly startDate, int checkInHour)
     {
         DateTime vietnamTime = startDate.ToDateTime(new TimeOnly(checkInHour, 0));

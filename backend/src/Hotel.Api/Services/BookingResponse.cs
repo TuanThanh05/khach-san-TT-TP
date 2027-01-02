@@ -19,12 +19,12 @@ public static class BookingResponse
             startDate = booking.StartDate,
             endDate = booking.EndDate,
             totalPrice = booking.TotalPrice,
-            remainingAmount = GetRemainingAmount(booking),
+            remainingAmount = BookingCalculator.GetRemainingAmount(booking),
             createdAt = ToUtc(booking.CreatedAt)
         };
     }
 
-    public static object CreateDetail(Booking booking, byte[]? qrImage)
+    public static object CreateDetail(Booking booking, byte[]? qrImage, bool showCheckInCode = true)
     {
         BookingItem item = booking.Items[0];
 
@@ -47,7 +47,8 @@ public static class BookingResponse
             customer = CreateCustomer(booking),
             invoice = CreateInvoice(booking, item.Quantity),
             payment = CreatePayment(booking),
-            checkIn = CreateCheckIn(booking, qrImage),
+            checkIn = CreateCheckIn(booking, qrImage, showCheckInCode),
+            cancellation = CreateCancellation(booking),
             cancellationSteps = GetCancellationSteps(booking)
         };
     }
@@ -86,9 +87,9 @@ public static class BookingResponse
         return new
         {
             type = booking.PaymentType,
-            paidAmount = GetPaidAmount(booking),
-            remainingAmount = GetRemainingAmount(booking),
-            isFullyPaid = GetPaidAmount(booking) >= booking.TotalPrice,
+            paidAmount = BookingCalculator.GetPaidAmount(booking),
+            remainingAmount = BookingCalculator.GetRemainingAmount(booking),
+            isFullyPaid = BookingCalculator.GetPaidAmount(booking) >= booking.TotalPrice,
             needsRefundAmount = booking.Payments.Where(x => x.Status == PaymentStatus.NeedsRefund).Sum(x => x.Amount),
             amountDueNow = isWaiting ? booking.AmountDueNow : 0,
             payBefore = isWaiting ? ToUtc(booking.HoldUntil!.Value) : (DateTime?)null,
@@ -96,7 +97,7 @@ public static class BookingResponse
         };
     }
 
-    private static object? CreateCheckIn(Booking booking, byte[]? qrImage)
+    private static object? CreateCheckIn(Booking booking, byte[]? qrImage, bool showCheckInCode)
     {
         if (booking.CheckInCode == null)
         {
@@ -119,12 +120,28 @@ public static class BookingResponse
 
         return new
         {
-            code = booking.CheckInCode,
+            code = showCheckInCode ? booking.CheckInCode : null,
             status = codeStatus,
             validFrom = BookingCalculator.GetCheckInTime(booking.StartDate, booking.CheckInHour),
             expiresAt,
             secondsLeft,
             qrImage = qrImage == null ? null : "data:image/png;base64," + Convert.ToBase64String(qrImage)
+        };
+    }
+
+    private static object? CreateCancellation(Booking booking)
+    {
+        if (booking.CancelledAt == null)
+        {
+            return null;
+        }
+
+        return new
+        {
+            cancelledAt = ToUtc(booking.CancelledAt.Value),
+            percent = booking.CancellationPercent,
+            fee = booking.CancellationFee,
+            refundAmount = booking.RefundAmount
         };
     }
 
@@ -144,28 +161,12 @@ public static class BookingResponse
         }
     }
 
-    private static decimal GetPaidAmount(Booking booking)
-    {
-        return booking.Payments.Where(x => x.Status == PaymentStatus.Succeeded).Sum(x => x.Amount);
-    }
-
-    private static decimal GetRemainingAmount(Booking booking)
-    {
-        string status = BookingService.GetCurrentStatus(booking);
-        bool isClosed = status == BookingStatus.Cancelled || status == BookingStatus.Expired || status == BookingStatus.NoShow;
-        if (isClosed)
-        {
-            return 0;
-        }
-
-        return Math.Max(booking.TotalPrice - GetPaidAmount(booking), 0);
-    }
-
     private static List<CancellationStep> GetCancellationSteps(Booking booking)
     {
         string status = BookingService.GetCurrentStatus(booking);
         bool canCancel = status == BookingStatus.PendingPayment || status == BookingStatus.Confirmed;
-        if (canCancel == false || booking.PaymentType == PaymentTypes.AtHotel)
+        bool isFree = booking.PaymentType == PaymentTypes.AtHotel && BookingCalculator.GetPaidAmount(booking) == 0;
+        if (canCancel == false || isFree)
         {
             return new List<CancellationStep>();
         }

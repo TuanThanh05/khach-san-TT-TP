@@ -208,6 +208,8 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
             b.HasMany(x => x.Guests).WithOne().HasForeignKey(x => x.BookingId);
             b.Property(x => x.CheckInCode).HasMaxLength(20);
             b.HasMany(x => x.Payments).WithOne(x => x.Booking).HasForeignKey(x => x.BookingId);
+            b.Property(x => x.CancellationFee).HasPrecision(18, 0);
+            b.Property(x => x.RefundAmount).HasPrecision(18, 0);
         });
 
         modelBuilder.Entity<BookingItem>(b =>
@@ -239,6 +241,9 @@ public class HotelDbContext(DbContextOptions<HotelDbContext> options) : Identity
             b.Property(x => x.TransactionNo).HasMaxLength(50);
             b.Property(x => x.BankCode).HasMaxLength(20);
             b.Property(x => x.ResponseCode).HasMaxLength(10);
+            b.Property(x => x.Purpose).HasMaxLength(20).HasDefaultValue("Booking");
+            b.Property(x => x.ReceivedAmount).HasPrecision(18, 0);
+            b.Property(x => x.CollectedByName).HasMaxLength(256);
         });
     }
 

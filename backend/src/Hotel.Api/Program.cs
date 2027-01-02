@@ -55,6 +55,7 @@ builder.Services.AddScoped<VnpayService>();
 builder.Services.AddScoped<BookingEmailService>();
 builder.Services.AddScoped<PaymentService>();
 builder.Services.AddScoped<QrCodeService>();
+builder.Services.AddScoped<BookingCancellationService>();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
     o.MapInboundClaims = false;

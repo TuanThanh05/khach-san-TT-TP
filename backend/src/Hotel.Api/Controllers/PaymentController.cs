@@ -14,7 +14,50 @@ public class PaymentController(PaymentService paymentService, ILogger<PaymentCon
     {
         long userId = long.Parse(User.FindFirst("sub")!.Value);
         PaymentLinkResult result = await paymentService.CreateVnpayLinkAsync(id, userId, GetIpAddress());
+        return LinkResponse(result);
+    }
 
+    [Authorize(Roles = "Customer")]
+    [HttpGet("api/bookings/{id}/remaining")]
+    public async Task<IActionResult> GetRemaining(long id)
+    {
+        long userId = long.Parse(User.FindFirst("sub")!.Value);
+        RemainingResult result = await paymentService.GetRemainingAsync(id, userId);
+
+        if (result.Error == "BOOKING_NOT_FOUND")
+        {
+            return NotFound(new { code = result.Error });
+        }
+
+        if (result.Error != null)
+        {
+            return Conflict(new { code = result.Error });
+        }
+
+        return Ok(new
+        {
+            bookingId = result.BookingId,
+            code = result.Code,
+            now = result.Now,
+            totalPrice = result.TotalPrice,
+            paidAmount = result.PaidAmount,
+            remainingAmount = result.RemainingAmount,
+            canPayOnline = result.CanPayOnline,
+            payMinutes = result.PayMinutes
+        });
+    }
+
+    [Authorize(Roles = "Customer")]
+    [HttpPost("api/bookings/{id}/pay-remaining")]
+    public async Task<IActionResult> PayRemaining(long id)
+    {
+        long userId = long.Parse(User.FindFirst("sub")!.Value);
+        PaymentLinkResult result = await paymentService.CreateRemainingLinkAsync(id, userId, GetIpAddress());
+        return LinkResponse(result);
+    }
+
+    private IActionResult LinkResponse(PaymentLinkResult result)
+    {
         if (result.Error == "BOOKING_NOT_FOUND")
         {
             return NotFound(new { code = result.Error });
